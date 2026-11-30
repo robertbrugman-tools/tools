@@ -1,2 +1,4 @@
 /apple-touch-icon.png /icons/apple-touch-icon.png 200
 /apple-touch-icon-precomposed.png /icons/apple-touch-icon.png 200
+# Broncode van functies en hun data (o.a. beschermde vraagteksten) niet als los bestand serveren
+/netlify/*  /404.html  404!
