@@ -9,6 +9,9 @@
   const { score, isValidAnswer } = window.VLScoring
 
   const S = { user: null, token: null, defs: null, aiEnabled: false, cutoff: null, incoming: [] }
+  // Link-modus: alleen-lezen toegang via een persoonlijke link (#/g/<code>/...), zonder inloggen.
+  let LINK = null
+  let R = '#/' // begin van alle interne links; in link-modus '#/g/<code>/'
   const $view = () => document.getElementById('view')
 
   // ---------- hulpjes ----------
@@ -54,6 +57,18 @@
     cutoff: async () => { const d = must(await sb.from('vl_settings').select('value').eq('key', 'ysq_cutoff').maybeSingle()); return d ? Number(d.value) : null },
     setCutoff: async (v) => must(await sb.from('vl_settings').upsert({ key: 'ysq_cutoff', value: String(v), updated_by: S.user.id, updated_at: new Date().toISOString() })),
     ai: (id) => fn('vragenlijsten-ai', { method: 'POST', body: JSON.stringify({ id }) }),
+    links: async () => must(await sb.from('vl_links').select('id,label,client_name,created_at,revoked_at,last_used_at').eq('client_id', S.user.id).order('created_at', { ascending: false })),
+    addLink: async (label, client_name, token_hash) => must(await sb.from('vl_links').insert({ label, client_name, token_hash })),
+    revokeLink: async (id) => must(await sb.from('vl_links').update({ revoked_at: new Date().toISOString() }).eq('id', id).eq('client_id', S.user.id)),
+  }
+
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+  }
+  function newToken() {
+    const b = crypto.getRandomValues(new Uint8Array(32))
+    return btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
   }
 
   const Q = (slug) => S.defs && S.defs[slug]
@@ -63,6 +78,8 @@
 
   // ---------- inloggen ----------
   async function boot() {
+    const m = location.hash.match(/^#\/g\/([A-Za-z0-9_-]{40,100})/)
+    if (m) return linkBoot(m[1])
     document.getElementById('pwToggle').onclick = (e) => { const i = document.getElementById('authPw'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; e.target.textContent = show ? 'Verbergen' : 'Tonen' }
     document.getElementById('authForm').onsubmit = async (e) => {
       e.preventDefault()
@@ -94,11 +111,45 @@
     else route()
   }
 
+  async function linkBoot(token) {
+    document.getElementById('authScreen').style.display = 'none'
+    document.getElementById('app').style.display = 'block'
+    document.getElementById('logoutBtn').style.display = 'none'
+    let d
+    try {
+      const res = await fetch(FN + 'vragenlijsten-gedeeld', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
+      d = await res.json()
+      if (!res.ok) throw new Error(d.error || 'Deze link werkt niet (meer).')
+    } catch (e) {
+      $view().innerHTML = `<div class="narrow"><h1>Link werkt niet</h1><p class="muted">${esc(e.message)}</p></div>`
+      return
+    }
+    LINK = { token, client: d.client }
+    R = `#/g/${token}/`
+    S.user = { id: '__link__', email: '' }
+    S.defs = d.defs; S.cutoff = d.cutoff; S.aiEnabled = false
+    S.incoming = [{ client_id: d.client.id, client_name: d.client.name }]
+    Object.assign(api, {
+      get: async (id) => d.subs.find((x) => x.id === id) || null,
+      ofClient: async () => d.subs,
+      mine: async () => [],
+      incoming: async () => S.incoming,
+    })
+    document.querySelector('.brand').setAttribute('href', R)
+    document.getElementById('userName').textContent = 'Alleen-lezen link'
+    window.addEventListener('hashchange', route)
+    route()
+  }
+
   // ---------- router ----------
   let cleanup = null
   async function route() {
     if (cleanup) { cleanup(); cleanup = null }
-    const parts = (location.hash.replace(/^#\/?/, '') || '').split('/')
+    let parts = (location.hash.replace(/^#\/?/, '') || '').split('/')
+    if (LINK) {
+      parts = parts[0] === 'g' ? parts.slice(2) : parts
+      if (!parts[0] || !['uitslag', 'client'].includes(parts[0])) parts = ['client', LINK.client.id]
+    }
     renderTabs(parts[0])
     window.scrollTo(0, 0)
     try {
@@ -116,6 +167,7 @@
   }
 
   function renderTabs(cur) {
+    if (LINK) { document.getElementById('tabs').innerHTML = `<a href="${R}" class="on">Uitslagen van ${esc(LINK.client.name)}</a>`; return }
     const t = [['', 'Mijn vragenlijsten'], ['delen', 'Delen met psycholoog']]
     if (S.incoming.length) t.push(['clienten', 'Cliënten'])
     const on = (k) => (k === cur || (k === 'clienten' && cur === 'client') ? ' class="on"' : '')
@@ -338,7 +390,7 @@
     const top = !isYsq ? r.scales.filter((x) => !x.positive).sort((a, b) => b.mean - a.mean).slice(0, 3) : []
     const healthy = !isYsq ? r.scales.filter((x) => x.positive) : []
     const selfHarm = !isYsq ? sub.answers['5'] || 0 : 0 // SMI vraag 5: jezelf pijn doen
-    const back = isOwner ? '<a href="#/" class="small muted">← Mijn vragenlijsten</a>' : `<a href="#/client/${sub.user_id}" class="small muted">← ${esc(share ? share.client_name : 'Cliënt')}</a>`
+    const back = isOwner ? '<a href="#/" class="small muted">← Mijn vragenlijsten</a>' : `<a href="${R}client/${sub.user_id}" class="small muted">← ${esc(share ? share.client_name : 'Cliënt')}</a>`
     const st = { sort: 'score', open: {} }
 
     const summary = isYsq
@@ -465,33 +517,56 @@
 
   // ---------- delen ----------
   async function viewShare() {
-    const shares = await api.shares()
+    const links = await api.links()
+    const active = links.filter((l) => !l.revoked_at), gone = links.filter((l) => l.revoked_at)
     const defName = (S.user.user_metadata && S.user.user_metadata.name) || ''
     $view().innerHTML = `<div class="narrow">
       <h1>Delen met je psycholoog</h1>
-      <p class="muted">Je psycholoog kan je ingevulde vragenlijsten en uitslagen dan <strong>alleen inzien</strong>. Zij kan niets wijzigen en geen AI-duiding aanvragen. Je kunt de toegang altijd weer intrekken.</p>
-      <section class="card stack"><h2>Wie heeft toegang</h2>
-        ${shares.length ? `<table><tbody>${shares.map((s) => `<tr><td><strong>${esc(s.therapist_email)}</strong><div class="small muted">sinds ${date(s.created_at)}</div></td><td class="num"><button class="btn btn-ghost small" data-unshare="${esc(s.therapist_email)}">Toegang intrekken</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Nog niemand.</p>'}
-      </section>
-      <section class="card stack"><h2>Toegang geven</h2>
-        <form id="shareForm" class="stack">
-          <div class="field"><label for="shEmail">E-mailadres van je psycholoog</label><input id="shEmail" type="email" required autocomplete="off"></div>
-          <div class="field"><label for="shName">Jouw naam zoals zij die ziet</label><input id="shName" type="text" required value="${esc(defName)}"></div>
-          <div><button class="btn btn-primary" type="submit">Toegang geven</button></div>
-          <div id="shareMsg"></div>
+      <p class="muted">Maak een persoonlijke link. Wie die link opent, ziet je vragenlijsten en uitslagen en kan <strong>alleen lezen</strong>, zonder account of wachtwoord. De link blijft werken tot jij hem intrekt.</p>
+      <section class="card stack"><h2>Nieuwe link</h2>
+        <form id="linkForm" class="stack">
+          <div class="field"><label for="lkLabel">Voor wie is de link?</label><input id="lkLabel" type="text" required placeholder="Bijvoorbeeld: psycholoog" autocomplete="off"></div>
+          <div class="field"><label for="lkName">Jouw naam zoals zij die ziet</label><input id="lkName" type="text" required value="${esc(defName)}" autocomplete="name"></div>
+          <div><button class="btn btn-primary" type="submit">Maak link</button></div>
+          <div id="linkMsg"></div>
         </form>
-        <div class="notice small">Je psycholoog heeft ook een account op deze site nodig, met het recht &ldquo;Vragenlijsten&rdquo;. Dat maak je aan via <a href="/beheer/">Beheer</a>, met hetzelfde e-mailadres.</div>
+        <div class="notice-warm small">Iedereen die deze link heeft, kan meekijken. Stuur hem alleen naar je psycholoog en trek hem in als hij niet meer nodig is of per ongeluk bij iemand anders terechtkomt.</div>
+      </section>
+      <section class="card stack"><h2>Actieve links</h2>
+        ${active.length ? `<table><tbody>${active.map((l) => `<tr><td><strong>${esc(l.label)}</strong><div class="small muted">Gemaakt op ${dateTime(l.created_at)} · ${l.last_used_at ? 'laatst geopend op ' + dateTime(l.last_used_at) : 'nog niet geopend'}</div></td><td class="num"><button class="btn btn-ghost small" data-revoke="${l.id}" data-label="${esc(l.label)}">Intrekken</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Er zijn geen actieve links.</p>'}
+        ${gone.length ? `<details class="small"><summary class="muted" style="cursor:pointer">Ingetrokken links (${gone.length})</summary><ul style="margin:8px 0 0;padding-left:18px">${gone.map((l) => `<li>${esc(l.label)} <span class="muted">(gemaakt ${date(l.created_at)}, ingetrokken ${date(l.revoked_at)})</span></li>`).join('')}</ul></details>` : ''}
       </section></div>`
-    document.getElementById('shareForm').onsubmit = async (e) => {
+    document.getElementById('linkForm').onsubmit = async (e) => {
       e.preventDefault()
-      const email = document.getElementById('shEmail').value.trim().toLowerCase(), name = document.getElementById('shName').value.trim()
-      const msg = document.getElementById('shareMsg')
-      if (email === (S.user.email || '').toLowerCase()) { msg.innerHTML = '<div class="error">Dat is je eigen e-mailadres.</div>'; return }
-      try { await api.addShare(name, email); route() } catch (err) { msg.innerHTML = `<div class="error">${esc(/duplicate|unique/i.test(err.message) ? 'Dit e-mailadres heeft al toegang.' : err.message)}</div>` }
+      const label = document.getElementById('lkLabel').value.trim(), name = document.getElementById('lkName').value.trim()
+      const msg = document.getElementById('linkMsg')
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true
+      try {
+        const token = newToken()
+        await api.addLink(label, name, await sha256Hex(token))
+        const url = `${location.origin}${location.pathname}#/g/${token}`
+        msg.innerHTML = `<div class="notice stack"><div><strong>Link voor ${esc(label)}</strong>. Kopieer hem nu en stuur hem door. Om veiligheidsredenen wordt hij maar één keer getoond; kwijt is een nieuwe maken.</div>
+          <div style="display:flex;gap:8px"><input type="text" readonly value="${esc(url)}" id="lkUrl" aria-label="Link"><button type="button" class="btn btn-secondary" id="lkCopy">Kopieer</button></div></div>`
+        document.getElementById('lkUrl').onfocus = (ev) => ev.target.select()
+        document.getElementById('lkCopy').onclick = async (ev) => { try { await navigator.clipboard.writeText(url); ev.target.textContent = 'Gekopieerd' } catch (_) { document.getElementById('lkUrl').select() } }
+        e.target.querySelectorAll('input').forEach((i) => { if (i.id === 'lkLabel') i.value = '' })
+        const list = await api.links(); if (list.filter((l) => !l.revoked_at).length !== active.length) refreshLinkList(list)
+      } catch (err) { msg.innerHTML = `<div class="error">${esc(err.message)}</div>` }
+      btn.disabled = false
     }
-    $view().querySelectorAll('[data-unshare]').forEach((b) => (b.onclick = async () => {
-      if (!confirm(`Toegang intrekken voor ${b.dataset.unshare}?`)) return
-      await api.removeShare(b.dataset.unshare); route()
+    bindRevoke()
+  }
+  function refreshLinkList(list) {
+    const active = list.filter((l) => !l.revoked_at)
+    const sec = $view().querySelectorAll('section.card')[1]
+    const table = active.length ? `<table><tbody>${active.map((l) => `<tr><td><strong>${esc(l.label)}</strong><div class="small muted">Gemaakt op ${dateTime(l.created_at)} · ${l.last_used_at ? 'laatst geopend op ' + dateTime(l.last_used_at) : 'nog niet geopend'}</div></td><td class="num"><button class="btn btn-ghost small" data-revoke="${l.id}" data-label="${esc(l.label)}">Intrekken</button></td></tr>`).join('')}</tbody></table>` : ''
+    sec.innerHTML = `<h2>Actieve links</h2>${table}`
+    bindRevoke()
+  }
+  function bindRevoke() {
+    $view().querySelectorAll('[data-revoke]').forEach((b) => (b.onclick = async () => {
+      if (!confirm(`Link voor ${b.dataset.label} intrekken? Wie de link heeft, kan daarna niet meer meekijken.`)) return
+      await api.revokeLink(b.dataset.revoke); route()
     }))
   }
 
@@ -523,12 +598,12 @@
     const c = S.incoming.find((x) => x.client_id === cid)
     if (!c) { $view().innerHTML = '<div class="error">Geen toegang tot deze cliënt.</div>'; return }
     const subs = await api.ofClient(cid)
-    $view().innerHTML = `<a href="#/clienten" class="small muted">← Cliënten</a><h1 style="margin-top:16px">${esc(c.client_name)}</h1>
+    $view().innerHTML = `${LINK ? `<p class="small muted" style="margin:0">Je bekijkt dit via een persoonlijke link en kunt alleen lezen.</p>` : '<a href="#/clienten" class="small muted">← Cliënten</a>'}<h1 style="margin-top:16px">${esc(c.client_name)}</h1>
       <section class="card">${subs.length ? `<table><thead><tr><th>Vragenlijst</th><th>Status</th><th>Gestart</th><th>Afgerond</th><th></th></tr></thead><tbody>
         ${subs.map((s) => { const q = Q(s.slug); return `<tr><td>${esc(q.shortTitle)}${s.source === 'excel-import' ? '<div class="tiny muted">overgenomen uit Excel</div>' : ''}</td>
           <td>${s.status === 'completed' ? '<span class="pill pill-green">Afgerond</span>' : `<span class="pill pill-blue">Bezig (${answered(s)}/${q.items.length})</span>`}</td>
           <td class="small">${date(s.started_at)}</td><td class="small">${s.completed_at ? dateTime(s.completed_at) : '-'}</td>
-          <td class="num">${s.status === 'completed' ? `<a class="btn btn-secondary small" href="#/uitslag/${s.id}">Uitslag</a>` : ''}</td></tr>` }).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Nog geen vragenlijsten gestart.</p>'}</section>`
+          <td class="num">${s.status === 'completed' ? `<a class="btn btn-secondary small" href="${R}uitslag/${s.id}">Uitslag</a>` : ''}</td></tr>` }).join('')}</tbody></table>` : '<p class="muted" style="margin:0">Nog geen vragenlijsten gestart.</p>'}</section>`
   }
 
   boot()
