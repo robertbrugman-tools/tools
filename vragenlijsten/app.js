@@ -17,6 +17,9 @@
   const pct = (n) => (n * 100).toLocaleString('nl-NL', { maximumFractionDigits: 1 }) + '%'
   const date = (d) => (d ? new Date(d).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : '')
   const dateTime = (d) => (d ? new Date(d).toLocaleString('nl-NL', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '')
+  const when = (s) => (s.source === 'excel-import'
+    ? `ingevuld op ${date(s.completed_at)} (via Excel)`
+    : `gestart op ${dateTime(s.started_at)}${s.completed_at ? `, afgerond op ${dateTime(s.completed_at)}` : ''}`)
   const minutes = (q) => Math.round((q.items.length * 7) / 60 / 5) * 5
   const answered = (s) => Object.keys(s.answers || {}).length
   const byCompletedDesc = (a, b) => new Date(b.completed_at) - new Date(a.completed_at)
@@ -134,15 +137,13 @@
     const latest = done[0]
     const pill = open ? '<span class="pill pill-blue">Bezig</span>' : latest ? '<span class="pill pill-green">Afgerond</span>' : '<span class="pill">Nog te doen</span>'
     let body = ''
-    if (open) body = `<div class="stack" style="margin-top:4px"><div class="progress"><div style="width:${(answered(open) / q.items.length) * 100}%"></div></div><div class="small muted">${answered(open)} van ${q.items.length} beantwoord</div></div>`
-    else if (latest) body = `<div class="small muted">Laatst ingevuld op ${date(latest.completed_at)}${latest.source === 'excel-import' ? ' (via Excel)' : ''}</div>`
-    const buttons = open
-      ? `<a class="btn btn-primary" href="#/invullen/${open.id}">Verder gaan</a>`
-      : latest
-        ? `<a class="btn btn-primary" href="#/uitslag/${latest.id}">Bekijk uitslag</a><a class="btn btn-secondary" href="#/lijst/${q.slug}">Opnieuw invullen</a>`
-        : `<a class="btn btn-primary" href="#/lijst/${q.slug}">Beginnen</a>`
+    if (latest) body += `<div class="small muted">Laatste uitslag: ${when(latest)}</div>`
+    if (open) body += `<div class="stack" style="margin-top:4px"><div class="progress"><div style="width:${(answered(open) / q.items.length) * 100}%"></div></div><div class="small muted">Nieuwe invulling gestart op ${dateTime(open.started_at)} · ${answered(open)} van ${q.items.length} beantwoord</div></div>`
+    const buttons = (open ? `<a class="btn btn-primary" href="#/invullen/${open.id}">Verder gaan</a>` : '')
+      + (latest ? `<a class="btn ${open ? 'btn-secondary' : 'btn-primary'}" href="#/uitslag/${latest.id}">Bekijk uitslag</a>` : '')
+      + (!open ? `<a class="btn ${latest ? 'btn-secondary' : 'btn-primary'}" href="#/lijst/${q.slug}">${latest ? 'Opnieuw invullen' : 'Beginnen'}</a>` : '')
     const earlier = done.length > 1
-      ? `<details class="small"><summary class="muted" style="cursor:pointer">Eerdere keren (${done.length - 1})</summary><ul style="margin:8px 0 0;padding-left:18px">${done.slice(1).map((s) => `<li><a href="#/uitslag/${s.id}">${date(s.completed_at)}</a></li>`).join('')}</ul></details>` : ''
+      ? `<details class="small"><summary class="muted" style="cursor:pointer">Eerdere keren (${done.length - 1})</summary><ul style="margin:8px 0 0;padding-left:18px">${done.slice(1).map((s) => `<li><a href="#/uitslag/${s.id}">${date(s.completed_at)}</a> <span class="muted">(${when(s)})</span></li>`).join('')}</ul></details>` : ''
     return `<section class="card qcard">
       <div class="qcard-head"><h2 style="margin:0">${esc(q.shortTitle)}</h2>${pill}</div>
       <p class="muted small" style="margin:0">${esc(q.description)}</p>
@@ -174,6 +175,7 @@
         <table><tbody>${q.scale.map((o) => `<tr><td class="num" style="width:30px">${o.value}</td><td>${esc(o.label)}</td></tr>`).join('')}</tbody></table>
         ${q.scaleLabelsConfirmed ? '' : '<p class="tiny muted" style="margin:0">Deze omschrijvingen van de schaal staan niet in de originele Excel. Het zijn de gangbare Nederlandse YSQ-labels en moeten nog door de psycholoog bevestigd worden.</p>'}
       </div>
+      ${open ? `<p class="small muted" style="margin:20px 0 0">Je bent op ${dateTime(open.started_at)} begonnen en hebt ${answered(open)} van de ${q.items.length} vragen beantwoord.</p>` : ''}
       <div class="btn-row" style="margin-top:24px">
         <button class="btn btn-primary" id="startBtn">${open ? 'Verder gaan waar je was' : 'Start de vragenlijst'}</button>
         ${open ? '<button class="btn btn-ghost" id="discardBtn">Opnieuw beginnen</button>' : ''}
@@ -265,7 +267,7 @@
     function render() {
       const n = count()
       let html = `<div class="fill">
-        <div class="fill-top"><span>${esc(q.shortTitle)}</span><span class="saving" id="saveState" aria-live="polite"></span></div>
+        <div class="fill-top"><span>${esc(q.shortTitle)} <span class="tiny" style="color:var(--faint)">· gestart op ${dateTime(sub.started_at)}</span></span><span class="saving" id="saveState" aria-live="polite"></span></div>
         <div class="progress" aria-label="${n} van ${total} beantwoord"><div style="width:${(n / total) * 100}%"></div></div>`
       if (index < total) {
         const it = items[index], cur = answers[String(it.n)]
@@ -360,7 +362,7 @@
     $view().innerHTML = `${back}
       <div class="section-head" style="margin-top:16px">
         <div><h1 style="margin-bottom:4px">Uitslag ${esc(q.shortTitle)}</h1>
-          <p class="muted" style="margin:0">${!isOwner && share ? esc(share.client_name) + ' · ' : ''}Ingevuld op ${date(sub.completed_at)}${sub.source === 'excel-import' ? ' · <span class="pill">overgenomen uit Excel</span>' : ''}</p></div>
+          <p class="muted" style="margin:0">${!isOwner && share ? esc(share.client_name) + ' · ' : ''}${sub.source === 'excel-import' ? `Ingevuld op ${date(sub.completed_at)} · <span class="pill">overgenomen uit Excel</span>` : `Gestart op ${dateTime(sub.started_at)} · afgerond op ${dateTime(sub.completed_at)}`}</p></div>
         <div class="btn-row"><button class="btn btn-secondary" id="csvBtn">Download antwoorden (CSV)</button>${isOwner ? `<a class="btn btn-secondary" href="#/lijst/${q.slug}">Opnieuw invullen</a>` : ''}</div>
       </div>
       ${selfHarm >= 3 ? `<div class="notice-warm" style="margin-top:20px">Bij de uitspraak over jezelf pijn doen is &ldquo;${esc((q.scale.find((o) => o.value === selfHarm) || {}).label || '').toLowerCase()}&rdquo; ingevuld. Bespreek dit met je psycholoog. Heb je nu direct hulp nodig, bel dan 113 of gratis 0800-0113 (113 Zelfmoordpreventie).</div>` : ''}
@@ -501,7 +503,7 @@
       const mine = subs[c.client_id].filter((s) => s.slug === q.slug)
       const done = mine.filter((s) => s.status === 'completed').sort(byCompletedDesc), open = mine.find((s) => s.status === 'in_progress')
       return `<td class="small">${done[0] ? `<a href="#/uitslag/${done[0].id}">Afgerond ${date(done[0].completed_at)}</a>` : '<span class="muted">Niet afgerond</span>'}
-        ${done.length > 1 ? `<div class="tiny muted">${done.length} keer ingevuld</div>` : ''}${open ? `<div class="tiny muted">Bezig: ${answered(open)} van ${q.items.length}</div>` : ''}</td>`
+        ${done.length > 1 ? `<div class="tiny muted">${done.length} keer ingevuld</div>` : ''}${open ? `<div class="tiny muted">Bezig sinds ${date(open.started_at)}: ${answered(open)} van ${q.items.length}</div>` : ''}</td>`
     }
     $view().innerHTML = `<h1>Cliënten</h1>
       <p class="muted">Overzicht van wie welke vragenlijst heeft ingevuld. Je ziet alleen cliënten die jou zelf toegang hebben gegeven.</p>
