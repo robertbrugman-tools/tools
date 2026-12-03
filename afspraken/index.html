@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Afspraaklink | Hub</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --paper: #f6f5f1; --surface: #fff; --ink: #1f2a24; --body: #3d4640; --mute: #5b645e; --rule: #dcdad2; --rule2: #ecebe5;
+    --green: #2f6b3c; --green-d: #234f2d; --green-l: #e5efe6; --alert: #b3261e; --alert-bg: #fdebe9; --warn: #6b4300; --warn-bg: #fff3dc;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--paper); color: var(--body); line-height: 1.5; min-height: 100vh; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid #1b5fc4; outline-offset: 2px; border-radius: 8px; }
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+  h1 { font-size: 1.4rem; color: var(--ink); }
+  h2 { font-size: 1.05rem; color: var(--ink); margin-bottom: 10px; }
+  h3 { font-size: .95rem; color: var(--ink); }
+  a { color: var(--green); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  #authScreen { position: fixed; inset: 0; background: var(--paper); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 50; }
+  .auth-box { background: var(--surface); border: 1px solid var(--rule); border-radius: 18px; padding: 30px; width: 100%; max-width: 380px; }
+  .auth-box p.sub { color: var(--mute); margin: 4px 0 20px; }
+  .fg { margin-bottom: 14px; }
+  label, .lbl { display: block; font-size: .85rem; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #b9b7ad; border-radius: 10px; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px var(--green-l); }
+  .pw { position: relative; } .pw input { padding-right: 76px; }
+  .pw button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: var(--green); font-weight: 600; padding: 6px 10px; border-radius: 8px; }
+  .msg { color: var(--alert); font-size: .9rem; min-height: 1.3em; margin-top: 10px; }
+
+  .btn { border: 2px solid var(--green); background: var(--green); color: #fff; border-radius: 999px; padding: 10px 20px; font-weight: 700; min-height: 44px; }
+  .btn:hover { background: var(--green-d); }
+  .btn.ghost { background: #fff; color: var(--green); }
+  .btn.ghost:hover { background: var(--green-l); }
+  .btn.rood { background: #fff; color: var(--alert); border-color: var(--alert); }
+  .btn.rood:hover { background: var(--alert-bg); }
+  .btn.klein { padding: 6px 14px; min-height: 36px; font-size: .9rem; }
+  .btn:disabled { opacity: .55; cursor: progress; }
+
+  #app { display: none; max-width: 1040px; margin: 0 auto; padding: 18px 16px 60px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .top a { text-decoration: none; font-size: .9rem; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+  .tab { border: 1px solid var(--rule); background: var(--surface); border-radius: 999px; padding: 8px 16px; font-weight: 600; }
+  .tab[aria-selected="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  .badge { display: inline-block; min-width: 22px; text-align: center; background: var(--alert); color: #fff; border-radius: 999px; font-size: .78rem; padding: 0 6px; margin-left: 6px; }
+  .kaart { background: var(--surface); border: 1px solid var(--rule); border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .melding { border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; background: var(--warn-bg); color: var(--warn); }
+  .melding.ok { background: var(--green-l); color: var(--green-d); }
+  .melding.fout { background: var(--alert-bg); color: #6e1710; }
+  .rij { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .kolommen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 800px) { .kolommen { grid-template-columns: 1fr; } }
+  .mute { color: var(--mute); font-size: .9rem; }
+
+  .chip { border: 2px solid var(--rule); background: #fff; border-radius: 999px; padding: 7px 16px; font-weight: 600; min-height: 40px; }
+  .chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  .dagen { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dagen .chip { min-width: 52px; padding: 7px 10px; }
+  .twee { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .extra-lijst { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tagje { display: inline-flex; align-items: center; gap: 6px; background: var(--green-l); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: .9rem; }
+  .tagje button { border: 0; background: none; color: var(--alert); font-weight: 700; font-size: 1.1rem; line-height: 1; padding: 2px 8px; border-radius: 999px; }
+
+  .voorbeeld .dag { padding: 10px 0; border-top: 1px solid var(--rule2); }
+  .voorbeeld .dag:first-child { border-top: 0; }
+  .voorbeeld h3 { margin-bottom: 6px; }
+  .blokken { display: flex; flex-wrap: wrap; gap: 8px; }
+  .bl { display: inline-flex; align-items: center; gap: 8px; border: 2px solid var(--green); background: var(--green-l); border-radius: 12px; padding: 6px 6px 6px 12px; }
+  .bl .t { font-weight: 600; color: var(--ink); }
+  .bl .t small { font-weight: 400; color: var(--mute); margin-left: 4px; }
+  .bl.extra { border-style: dashed; }
+  .bl.weg { border-color: var(--rule); background: #f1f0ec; }
+  .bl.weg .t { text-decoration: line-through; color: var(--mute); }
+  .kruis { width: 32px; height: 32px; border-radius: 999px; border: 0; background: var(--alert); color: #fff; font-weight: 700; font-size: 1.1rem; line-height: 1; }
+  .kruis:hover { background: #8e1d17; }
+  .terug { border: 1px solid var(--green); background: #fff; color: var(--green); border-radius: 999px; padding: 4px 12px; font-weight: 600; min-height: 32px; }
+  .mailtekst { white-space: pre-wrap; background: #faf9f6; border: 1px solid var(--rule2); border-radius: 12px; padding: 12px; font-size: .92rem; margin: 8px 0 12px; }
+  .lijstrij { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule2); flex-wrap: wrap; }
+  .lijstrij:first-child { border-top: 0; }
+  .status { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: .82rem; font-weight: 600; }
+  .st-wacht { background: var(--warn-bg); color: var(--warn); } .st-bevestigd { background: var(--green-l); color: var(--green-d); }
+  .st-afgewezen, .st-verlopen { background: #eceae4; color: var(--mute); }
+  .weekrij { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .weekrij label { margin: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .weekrij input[type=checkbox] { width: 20px; height: 20px; }
+  details { margin-top: 10px; } summary { cursor: pointer; font-weight: 600; color: var(--green); }
+  details ol { margin: 8px 0 0 20px; }
+</style>
+</head>
+<body>
+
+<div id="authScreen">
+  <div class="auth-box">
+    <h1>Afspraaklink</h1>
+    <p class="sub">Log in met je Hub-account</p>
+    <div class="fg"><label for="authEmail">E-mailadres</label><input type="email" id="authEmail" autocomplete="username"></div>
+    <div class="fg"><label for="authPw">Wachtwoord</label><div class="pw"><input type="password" id="authPw" autocomplete="current-password"><button type="button" id="pwToggle" aria-controls="authPw" aria-pressed="false">Toon</button></div></div>
+    <button class="btn" id="btnLogin" style="width:100%">Inloggen</button>
+    <p class="msg" id="authMsg" role="alert"></p>
+  </div>
+</div>
+
+<div id="app">
+  <div class="top"><h1>Afspraaklink</h1><a href="/">Terug naar de Hub</a></div>
+  <div id="status" class="sr" role="status" aria-live="polite"></div>
+  <div class="tabs" role="tablist" aria-label="Onderdelen">
+    <button class="tab" role="tab" id="tab-uit" aria-selected="true" data-tab="uit">Uitnodigingen</button>
+    <button class="tab" role="tab" id="tab-aanv" aria-selected="false" data-tab="aanv">Aanvragen<span class="badge" id="badge" hidden></span></button>
+    <button class="tab" role="tab" id="tab-agenda" aria-selected="false" data-tab="agenda">Agenda's en week</button>
+  </div>
+
+  <!-- Uitnodigingen -->
+  <section id="p-uit" role="tabpanel" aria-labelledby="tab-uit">
+    <div id="agendaMelding"></div>
+    <div class="kaart">
+      <div class="rij" style="justify-content:space-between">
+        <h2 style="margin:0">Mijn uitnodigingen</h2>
+        <button class="btn ghost klein" id="nieuw">Nieuwe uitnodiging</button>
+      </div>
+      <div id="uitLijst" style="margin-top:8px"></div>
+    </div>
+
+    <div class="kolommen">
+      <div>
+        <div class="kaart">
+          <h2 id="editorKop">Nieuwe uitnodiging</h2>
+          <div class="fg"><label for="uNaam">Voor wie? <span class="mute">(alleen voor jezelf en de aanhef, mag leeg)</span></label><input id="uNaam" maxlength="80" autocomplete="off"></div>
+          <div class="fg"><span class="lbl" id="lblPeriode">Periode</span>
+            <div class="rij" role="group" aria-labelledby="lblPeriode" id="periodes"></div>
+            <div class="twee" id="eigenPeriode" style="margin-top:8px" hidden>
+              <div><label for="uVan">Van</label><input type="date" id="uVan"></div>
+              <div><label for="uTot">Tot en met</label><input type="date" id="uTot"></div>
+            </div>
+          </div>
+          <div class="fg"><span class="lbl" id="lblDuur">Hoe lang duurt het gesprek?</span><div class="rij" role="group" aria-labelledby="lblDuur" id="duren"></div></div>
+          <div class="fg"><span class="lbl" id="lblDagen">Op welke dagen?</span><div class="dagen" role="group" aria-labelledby="lblDagen" id="dagen"></div>
+            <div class="twee" style="margin-top:8px"><div><label for="uDagVan">Vanaf</label><input type="time" id="uDagVan" step="900"></div><div><label for="uDagTot">Tot</label><input type="time" id="uDagTot" step="900"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="kaart voorbeeld">
+          <h2>Dit ziet de ontvanger</h2>
+          <p class="mute" style="margin-bottom:8px">Klik op het rode kruis om een blok weg te halen. Dat blok verdwijnt voor deze uitnodiging.</p>
+          <div id="voorbeeld" aria-live="polite">Even laden...</div>
+        </div>
+        <div class="kaart">
+          <h2>Versturen</h2>
+          <div class="mailtekst" id="mailTekst"></div>
+          <div class="rij">
+            <button class="btn" id="kopLink">Opslaan en link kopiëren</button>
+            <button class="btn ghost" id="kopMail">Opslaan en mailtekst kopiëren</button>
+          </div>
+          <p class="mute" id="opslagInfo" style="margin-top:8px"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aanvragen -->
+  <section id="p-aanv" role="tabpanel" aria-labelledby="tab-aanv" hidden>
+    <div id="mailMelding"></div>
+    <div class="kaart"><h2>Aanvragen</h2><div id="aanvLijst"></div></div>
+  </section>
+
+  <!-- Agenda's en week -->
+  <section id="p-agenda" role="tabpanel" aria-labelledby="tab-agenda" hidden>
+    <div class="kaart">
+      <h2>Gekoppelde agenda's</h2>
+      <p class="mute" style="margin-bottom:10px">De app leest alleen wanneer je bezet bent. Titels, deelnemers en beschrijvingen worden nooit gelezen of opgeslagen.</p>
+      <div id="googleMelding" role="status"></div>
+      <div id="bronnen"></div>
+    </div>
+    <div class="kaart">
+      <h2>Agenda koppelen</h2>
+      <div class="rij" style="margin-bottom:6px"><button class="btn" id="gKoppel">Koppel Google-agenda</button></div>
+      <p class="mute" id="gUitleg">Je logt in bij Google en geeft toestemming om te zien wanneer je bezet bent. Dit werkt voor privé- en zakelijke Google-accounts. Alleen je hoofdagenda wordt gelezen en de koppeling blijft actueel.</p>
+      <p class="mute" style="margin-top:10px">Outlook en Microsoft 365 volgen. Tot dan kun je Outlook koppelen met een ICS-link, zie hieronder.</p>
+      <details><summary>Koppelen met een ICS-link (voor Outlook of andere agenda's)</summary>
+        <p class="mute" style="margin:8px 0">Een ICS-link ververst bij Google en Outlook soms pas na uren. Gebruik Google-koppeling waar mogelijk.</p>
+        <div class="fg" style="margin-top:8px"><label for="bNaam">Naam</label><input id="bNaam" placeholder="Bijvoorbeeld Outlook" maxlength="60"></div>
+        <div class="fg"><label for="bUrl">Link naar de agenda (ICS)</label><input id="bUrl" type="url" autocomplete="off" spellcheck="false"></div>
+        <button class="btn ghost" id="bVoeg">Agenda koppelen met link</button> <span class="mute" id="bFout" role="alert"></span>
+        <p class="mute" style="margin-top:12px"><strong>Outlook (zakelijk of privé):</strong></p>
+        <ol class="mute"><li>Open Outlook op internet, klik op het tandwiel (Instellingen) en kies Agenda, Gedeelde agenda's.</li><li>Kies onder "Een agenda publiceren" je agenda en bij de rechten "Kan zien wanneer ik bezet ben". Dat is genoeg, titels zijn niet nodig.</li><li>Kies Publiceren en kopieer de ICS-link.</li></ol>
+        <p class="mute" style="margin-top:8px">Zie je "Een agenda publiceren" niet, of kun je het niet aanklikken? Dan heeft de beheerder van je organisatie publiceren uitgezet. Dan moet je wachten op de Outlook-koppeling.</p>
+        <p class="mute" style="margin-top:8px">Behandel een ICS-link als een wachtwoord. Wie de link heeft, kan je agenda lezen.</p>
+      </details>
+    </div>
+    <div class="kaart">
+      <h2>Standaardweek</h2>
+      <p class="mute" style="margin-bottom:10px">Dit zijn de beginwaarden voor een nieuwe uitnodiging.</p>
+      <div id="weekRijen"></div>
+      <div class="twee" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
+        <div><label for="sBuffer">Pauze rond afspraken</label><select id="sBuffer"></select></div>
+        <div><label for="sAanloop">Minimaal vooruit</label><select id="sAanloop"></select></div>
+        <div><label for="sHold">Wachttijd op jouw antwoord</label><select id="sHold"></select></div>
+      </div>
+      <p class="mute" style="margin-top:8px">De wachttijd is de tijd dat een aangevraagd moment voor anderen geblokkeerd blijft terwijl jij nog moet bevestigen.</p>
+      <div class="rij" style="margin-top:12px"><button class="btn" id="sOpslaan">Opslaan</button><span class="mute" id="sInfo" role="status"></span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const HUB_URL = 'https://swrunlzeydmcskceqdju.supabase.co'
+const HUB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3cnVubHpleWRtY3NrY2VxZGp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczNjE2MDgsImV4cCI6MjA5MjkzNzYwOH0.V7haNdFPFJuvJJTbjhiUzKrWG8trW4UeRIJveAhFOgs'
+const sb = supabase.createClient(HUB_URL, HUB_KEY)
+const $ = (id) => document.getElementById(id)
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const DAGNAAM = { 1: 'Ma', 2: 'Di', 3: 'Wo', 4: 'Do', 5: 'Vr', 6: 'Za', 7: 'Zo' }
+const DAGLANG = { 1: 'Maandag', 2: 'Dinsdag', 3: 'Woensdag', 4: 'Donderdag', 5: 'Vrijdag', 6: 'Zaterdag', 7: 'Zondag' }
+const PERIODES = [[7, '1 week'], [14, '2 weken'], [21, '3 weken'], [28, '4 weken']]
+const DUREN = [15, 30, 45, 60]
+
+// ── Datumhulp (alles in Nederlandse kalenderdagen, als tekst JJJJ-MM-DD) ────
+const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+function vandaag() { return ymd(new Date()) }
+function plus(datum, n) { const [y, m, d] = datum.split('-').map(Number); return ymd(new Date(y, m - 1, d + n)) }
+function dagen(a, b) { const f = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) }; return Math.round((f(b) - f(a)) / 864e5) }
+function lang(datum) { const [y, m, d] = datum.split('-').map(Number); return new Intl.DateTimeFormat('nl-NL', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))) }
+function kort(datum) { const [y, m, d] = datum.split('-').map(Number); return new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d))) }
+
+// ── Status ─────────────────────────────────────────────────────────────────────────
+let stand = null
+let uit = null          // de uitnodiging die je bewerkt
+let dirty = false
+let vorigeOpgeslagen = null
+let teller = 0, timer = null
+let tab = 'uit'
+
+function zeg(t) { $('status').textContent = ''; setTimeout(() => { $('status').textContent = t }, 30) }
+
+// ── Inloggen ──────────────────────────────────────────────────────────────────────────
+;(async () => { const { data: { session } } = await sb.auth.getSession(); if (session) start() })()
+$('pwToggle').addEventListener('click', (e) => {
+  const f = $('authPw'), toon = f.type === 'password'
+  f.type = toon ? 'text' : 'password'; e.currentTarget.textContent = toon ? 'Verberg' : 'Toon'; e.currentTarget.setAttribute('aria-pressed', toon)
+})
+for (const id of ['authEmail', 'authPw']) $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') login() })
+$('btnLogin').addEventListener('click', login)
+async function login() {
+  const email = $('authEmail').value.trim(), pw = $('authPw').value
+  if (!email || !pw) { $('authMsg').textContent = 'Vul e-mail en wachtwoord in.'; return }
+  $('btnLogin').disabled = true
+  const { error } = await sb.auth.signInWithPassword({ email, password: pw })
+  $('btnLogin').disabled = false
+  if (error) $('authMsg').textContent = 'Inloggen mislukt. Controleer je gegevens.'
+  else start()
+}
+async function kop() {
+  const { data: { session } } = await sb.auth.getSession()
+  if (!session) { $('authScreen').style.display = 'flex'; $('app').style.display = 'none'; throw new Error('Je bent uitgelogd. Log opnieuw in.') }
+  return { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }
+}
+async function api(body) {
+  const h = await kop()
+  const res = await fetch('/.netlify/functions/vrij-admin', body ? { method: 'POST', headers: h, body: JSON.stringify(body) } : { headers: h, cache: 'no-store' })
+  const j = await res.json().catch(() => ({}))
+  if (res.status === 403) throw new Error('Je hebt geen toegang tot deze tool.')
+  if (!res.ok) throw new Error((j.error || 'Er ging iets mis (' + res.status + ').') + (j.detail ? ' [' + j.detail + ']' : ''))
+  return j
+}
+
+function googleTerugkeer() {
+  const q = new URLSearchParams(location.search); const g = q.get('google'); if (!g) return
+  history.replaceState(null, '', location.pathname)
+  zetTab('agenda')
+  const tekst = { ok: ['ok', 'Google gekoppeld. ' + (q.get('n') || 0) + ' afspraken gevonden in de komende weken.'], geweigerd: ['fout', 'Je hebt geen toestemming gegeven, dus er is niets gekoppeld.'], fout: ['fout', q.get('reden') || 'Koppelen is niet gelukt.'] }[g]
+  if (tekst) $('googleMelding').innerHTML = '<div class="melding ' + tekst[0] + '" role="' + (g === 'ok' ? 'status' : 'alert') + '">' + esc(tekst[1]) + '</div>'
+}
+async function start() {
+  $('authScreen').style.display = 'none'; $('app').style.display = 'block'
+  try { await laadStand(true); googleTerugkeer() } catch (e) {
+    stand = { siteUrl: location.origin, mailActief: false, instellingen: { week: {}, bronnen: [] }, uitnodigingen: [], aanvragen: [] }
+    nieuweUitnodiging(); tekenAlles()
+    $('agendaMelding').insertAdjacentHTML('afterbegin', '<div class="melding fout" role="alert">Laden is niet gelukt: ' + esc(e.message) + ' <button class="btn ghost klein" id="opnieuwLaden">Opnieuw proberen</button></div>')
+    $('opnieuwLaden').addEventListener('click', () => location.reload())
+  }
+}
+
+async function laadStand(eerste) {
+  stand = await api()
+  if (eerste) nieuweUitnodiging()
+  tekenAlles()
+}
+
+// ── Tabs ─────────────────────────────────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => zetTab(b.dataset.tab)))
+function zetTab(t) {
+  tab = t
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t))
+  $('p-uit').hidden = t !== 'uit'; $('p-aanv').hidden = t !== 'aanv'; $('p-agenda').hidden = t !== 'agenda'
+  if (t === 'aanv' || t === 'agenda') laadStand(false).catch(() => {})
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && stand && tab !== 'uit') laadStand(false).catch(() => {}) })
+
+function tekenAlles() { tekenMeldingen(); tekenLijst(); tekenEditor(); tekenAanvragen(); tekenAgenda() }
+
+function tekenMeldingen() {
+  const b = stand.instellingen.bronnen
+  let h = ''
+  if (!b.length) h = '<div class="melding">Er is nog geen agenda gekoppeld. Je vrije tijd is nu je hele werkweek. <button class="btn ghost klein" id="naarAgenda">Agenda koppelen</button></div>'
+  else if (b.some((x) => x.fout)) h = '<div class="melding fout" role="alert">Een agenda kon niet worden gelezen: ' + esc(b.find((x) => x.fout).naam) + '. Controleer de link onder Agenda\'s en week.</div>'
+  $('agendaMelding').innerHTML = h
+  const n = $('naarAgenda'); if (n) n.addEventListener('click', () => zetTab('agenda'))
+  $('mailMelding').innerHTML = stand.mailActief ? '' : '<div class="melding">Mail staat uit (BREVO_API_KEY ontbreekt). Aanvragen verschijnen hier, maar je krijgt geen mail en bezoekers krijgen geen bevestiging.</div>'
+}
+
+// ── Lijst met uitnodigingen ───────────────────────────────────────────────────────────────
+function tekenLijst() {
+  const l = stand.uitnodigingen
+  $('uitLijst').innerHTML = l.length ? l.map((u) =>
+    '<div class="lijstrij"><div><strong>' + esc(u.naam || 'Zonder naam') + '</strong><br><span class="mute">' + esc(kort(u.van)) + ' tot ' + esc(kort(u.tot)) + ', ' + u.duurMin + ' minuten' + (u.tot < vandaag() ? ', verlopen' : '') + '</span></div>' +
+    '<div class="rij"><button class="btn ghost klein" data-open="' + esc(u.id) + '">Bewerken</button><button class="btn ghost klein" data-copy="' + esc(u.id) + '">Link kopiëren</button><button class="btn rood klein" data-del="' + esc(u.id) + '" aria-label="Verwijder ' + esc(u.naam || 'uitnodiging') + '">Verwijderen</button></div></div>'
+  ).join('') : '<p class="mute">Nog geen uitnodigingen opgeslagen.</p>'
+  $('uitLijst').querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => { const u = stand.uitnodigingen.find((x) => x.id === b.dataset.open); if (u) { uit = JSON.parse(JSON.stringify(u)); dirty = false; tekenEditor(); window.scrollTo({ top: $('editorKop').offsetTop - 20, behavior: 'smooth' }) } }))
+  $('uitLijst').querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => kopieer(linkVoor(b.dataset.copy), 'Link gekopieerd.')))
+  $('uitLijst').querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+    const u = stand.uitnodigingen.find((x) => x.id === b.dataset.del)
+    if (!confirm('Uitnodiging "' + (u.naam || 'zonder naam') + '" verwijderen? De link werkt daarna niet meer. Bestaande aanvragen blijven staan.')) return
+    try { await api({ actie: 'uitnodiging-verwijderen', id: u.id }); if (uit && uit.id === u.id) nieuweUitnodiging(); await laadStand(false); zeg('Uitnodiging verwijderd.') } catch (e) { alert(e.message) }
+  }))
+}
+$('nieuw').addEventListener('click', () => { nieuweUitnodiging(); tekenEditor() })
+
+const linkVoor = (id) => stand.siteUrl + '/vrij/' + id
+
+// ── Editor ─────────────────────────────────────────────────────────────────────────────────────
+function nieuweUitnodiging() {
+  const std = stand.instellingen.week
+  const week = {}
+  for (let d = 1; d <= 7; d++) if (std[d] && std[d].aan) week[d] = { van: std[d].van, tot: std[d].tot }
+  if (!Object.keys(week).length) for (let d = 1; d <= 5; d++) week[d] = { van: '09:00', tot: '17:00' }
+  uit = { id: null, naam: '', duurMin: 30, van: vandaag(), tot: plus(vandaag(), 14), week, extra: [], weg: [] }
+  dirty = false
+}
+
+function markeer() { dirty = true; $('opslagInfo').textContent = ''; vraagVoorbeeld(); tekenMail() }
+
+function tekenEditor() {
+  $('editorKop').textContent = uit.id ? 'Uitnodiging bewerken' : 'Nieuwe uitnodiging'
+  $('uNaam').value = uit.naam
+  // periodes
+  const n = dagen(uit.van, uit.tot)
+  const gekozen = uit.van === vandaag() && PERIODES.some((p) => p[0] === n) ? n : 'eigen'
+  $('periodes').innerHTML = PERIODES.map((p) => '<button type="button" class="chip" data-p="' + p[0] + '" aria-pressed="' + (gekozen === p[0]) + '">' + p[1] + '</button>').join('') +
+    '<button type="button" class="chip" data-p="eigen" aria-pressed="' + (gekozen === 'eigen') + '">Eigen periode</button>'
+  $('eigenPeriode').hidden = gekozen !== 'eigen'
+  $('uVan').value = uit.van; $('uTot').value = uit.tot
+  $('periodes').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.p === 'eigen') { $('eigenPeriode').hidden = false; $('periodes').querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', c === b)); $('uVan').focus(); return }
+    uit.van = vandaag(); uit.tot = plus(vandaag(), Number(b.dataset.p)); markeer(); tekenEditor()
+  }))
+  // duur
+  const duren = DUREN.includes(uit.duurMin) ? DUREN : DUREN.concat(uit.duurMin).sort((a, b) => a - b)
+  $('duren').innerHTML = duren.map((m) => '<button type="button" class="chip" data-m="' + m + '" aria-pressed="' + (uit.duurMin === m) + '">' + m + ' min</button>').join('')
+  $('duren').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { uit.duurMin = Number(b.dataset.m); markeer(); tekenEditor() }))
+  // dagen
+  $('dagen').innerHTML = [1, 2, 3, 4, 5, 6, 7].map((d) => '<button type="button" class="chip" data-d="' + d + '" aria-label="' + DAGLANG[d] + '" aria-pressed="' + !!uit.week[d] + '">' + DAGNAAM[d] + '</button>').join('')
+  const eerste = Object.keys(uit.week).sort()[0]
+  $('uDagVan').value = eerste ? uit.week[eerste].van : '09:00'
+  $('uDagTot').value = eerste ? uit.week[eerste].tot : '17:00'
+  $('dagen').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const d = b.dataset.d
+    if (uit.week[d]) delete uit.week[d]; else uit.week[d] = { van: $('uDagVan').value || '09:00', tot: $('uDagTot').value || '17:00' }
+    markeer(); tekenEditor()
+  }))
+  tekenMail(); vraagVoorbeeld()
+}
+
+$('uNaam').addEventListener('input', (e) => { uit.naam = e.target.value; dirty = true; tekenMail() })
+for (const id of ['uVan', 'uTot']) $(id).addEventListener('change', () => { if ($('uVan').value && $('uTot').value) { uit.van = $('uVan').value; uit.tot = $('uTot').value; markeer() } })
+for (const id of ['uDagVan', 'uDagTot']) $(id).addEventListener('change', () => {
+  const van = $('uDagVan').value, tot = $('uDagTot').value
+  if (!van || !tot) return
+  for (const d of Object.keys(uit.week)) uit.week[d] = { van, tot }
+  markeer()
+})
+
+// ── Voorbeeld met rode kruisjes ─────────────────────────────────────────────────────────────────────────
+function vraagVoorbeeld() {
+  clearTimeout(timer)
+  timer = setTimeout(async () => {
+    const mijn = ++teller
+    try {
+      const r = await api({ actie: 'voorbeeld', uitnodiging: uitBody() })
+      if (mijn !== teller) return
+      tekenVoorbeeld(r.dagen)
+    } catch (e) { if (mijn === teller) $('voorbeeld').innerHTML = '<span class="mute">' + esc(e.message) + '</span>' }
+  }, 250)
+}
+const uitBody = () => ({ naam: uit.naam, duurMin: uit.duurMin, van: uit.van, tot: uit.tot, week: uit.week, extra: uit.extra, weg: uit.weg })
+
+function tekenVoorbeeld(dagenLijst) {
+  const met = dagenLijst.filter((d) => d.blokken.length)
+  if (!met.length) { $('voorbeeld').innerHTML = '<p class="mute">Geen vrije momenten in deze periode. Kies meer dagen of een langere periode.</p>'; return }
+  $('voorbeeld').innerHTML = met.map((d) =>
+    '<div class="dag"><h3>' + esc(lang(d.datum)) + '</h3><div class="blokken">' + d.blokken.map((b) => {
+      const tekst = esc(b.van) + ' tot ' + esc(b.tot) + '<small>' + esc(b.vrij) + '</small>'
+      const wie = esc(lang(d.datum)) + ' ' + esc(b.van) + ' tot ' + esc(b.tot)
+      return '<div class="bl' + (b.extra ? ' extra' : '') + (b.weg ? ' weg' : '') + '"><span class="t">' + tekst + '</span>' +
+        (b.weg
+          ? '<button type="button" class="terug" data-act="terug" data-d="' + d.datum + '" data-v="' + b.van + '" data-t="' + b.tot + '" aria-label="Zet ' + wie + ' terug">Terugzetten</button>'
+          : '<button type="button" class="kruis" data-act="weg" data-d="' + d.datum + '" data-v="' + b.van + '" data-t="' + b.tot + '" aria-label="Haal ' + wie + ' weg">×</button>') + '</div>'
+    }).join('') + '</div></div>').join('')
+  $('voorbeeld').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    const { act, d, v, t } = b.dataset
+    if (act === 'weg') uit.weg.push({ datum: d, van: v, tot: t })
+    else uit.weg = uit.weg.filter((w) => !(w.datum === d && w.van < t && w.tot > v))
+    dirty = true; vraagVoorbeeld(); zeg(act === 'weg' ? 'Blok weggehaald.' : 'Blok teruggezet.')
+  }))
+}
+
+// ── Mailtekst en kopiëren ────────────────────────────────────────────────────────────────────────
+function mailTekst(link) {
+  const wie = uit.naam.trim()
+  return 'Hoi' + (wie ? ' ' + wie : '') + ',\n\nHierbij de momenten waarop ik kan afspreken, voor een gesprek van ' + uit.duurMin + ' minuten. Kies zelf het moment dat jou het beste past, dan krijg ik een verzoek en bevestig ik het:\n\n' + link + '\n\nGroet,\nRobert'
+}
+function tekenMail() { $('mailTekst').textContent = mailTekst(uit.id ? linkVoor(uit.id) : '[Je persoonlijke link verschijnt hier na het opslaan]') }
+
+async function kopieer(tekst, melding) {
+  try { await navigator.clipboard.writeText(tekst) }
+  catch (e) { const t = document.createElement('textarea'); t.value = tekst; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove() }
+  $('opslagInfo').textContent = melding; zeg(melding)
+}
+async function bewaar() {
+  const r = await api({ actie: 'uitnodiging-opslaan', id: uit.id, uitnodiging: uitBody() })
+  uit.id = r.uitnodiging.id; dirty = false
+  await laadStandStil()
+  tekenMail(); $('editorKop').textContent = 'Uitnodiging bewerken'
+  return r
+}
+async function laadStandStil() { stand = await api(); tekenLijst(); tekenMeldingen(); tekenAanvragen() }
+async function kopieerActie(soort) {
+  const knoppen = [$('kopLink'), $('kopMail')]; knoppen.forEach((b) => (b.disabled = true))
+  try {
+    await bewaar()
+    if (soort === 'link') await kopieer(linkVoor(uit.id), 'Opgeslagen. De link staat op je klembord.')
+    else await kopieer(mailTekst(linkVoor(uit.id)), 'Opgeslagen. De mailtekst staat op je klembord.')
+  } catch (e) { $('opslagInfo').textContent = e.message }
+  knoppen.forEach((b) => (b.disabled = false))
+}
+$('kopLink').addEventListener('click', () => kopieerActie('link'))
+$('kopMail').addEventListener('click', () => kopieerActie('mail'))
+window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
+
+// ── Aanvragen ───────────────────────────────────────────────────────────────────────────────
+const STATUSTEKST = { wacht: 'Wacht op jou', bevestigd: 'Bevestigd', afgewezen: 'Afgewezen', verlopen: 'Verlopen' }
+function tekenAanvragen() {
+  const l = stand.aanvragen
+  const wacht = l.filter((a) => a.status === 'wacht').length
+  $('badge').hidden = !wacht; $('badge').textContent = wacht
+  $('aanvLijst').innerHTML = l.length ? l.map((a) =>
+    '<div class="lijstrij" data-id="' + esc(a.id) + '"><div style="flex:1;min-width:240px"><strong>' + esc(a.naam) + '</strong> <span class="status st-' + a.status + '">' + STATUSTEKST[a.status] + '</span><br>' +
+    '<span>' + esc(a.label) + ', ' + esc(a.start) + ' tot ' + esc(a.eind) + '</span><br><span class="mute">' + esc(a.email) + (a.uitnodigingNaam ? ', ' + esc(a.uitnodigingNaam) : '') + '</span>' +
+    (a.bericht ? '<br><span class="mute" style="white-space:pre-wrap">' + esc(a.bericht) + '</span>' : '') + '<div class="conflict"></div></div>' +
+    (a.status === 'wacht' ? '<div class="rij"><button class="btn klein" data-b="bevestigen">Bevestigen</button><a class="btn ghost klein" style="text-decoration:none" href="' + esc(a.voorstel) + '">Ander moment voorstellen</a><button class="btn rood klein" data-b="afwijzen">Afwijzen</button></div>' : '') + '</div>'
+  ).join('') : '<p class="mute">Nog geen aanvragen.</p>'
+  $('aanvLijst').querySelectorAll('[data-b]').forEach((b) => b.addEventListener('click', () => beslis(b.closest('.lijstrij'), b.dataset.b, false)))
+}
+async function beslis(rij, besluit, forceer) {
+  const knoppen = rij.querySelectorAll('button'); knoppen.forEach((b) => (b.disabled = true))
+  try {
+    const r = await api({ actie: 'aanvraag-antwoord', id: rij.dataset.id, besluit, forceer })
+    if (r.conflict && r.conflict.length) {
+      rij.querySelector('.conflict').innerHTML = '<div class="melding" role="alert" style="margin-top:8px"><strong>Let op voordat je bevestigt</strong><ul style="margin:6px 0 8px 20px">' + r.conflict.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul><button class="btn klein" data-forceer="1">Toch bevestigen</button></div>'
+      rij.querySelector('[data-forceer]').addEventListener('click', () => beslis(rij, 'bevestigen', true))
+      knoppen.forEach((b) => (b.disabled = false)); return
+    }
+    await laadStandStil()
+    zeg(r.mailFout ? 'Opgeslagen, maar de mail naar de bezoeker is niet verstuurd. Stuur zelf een bericht.' : (besluit === 'bevestigen' ? 'Bevestigd en mail verstuurd.' : 'Afgewezen en mail verstuurd.'))
+    if (r.mailFout) alert('Opgeslagen, maar de mail naar de bezoeker is niet verstuurd. Stuur zelf even een bericht.')
+  } catch (e) { alert(e.message); knoppen.forEach((b) => (b.disabled = false)) }
+}
+
+// ── Agenda's en week ─────────────────────────────────────────────────────────────────────────
+function keuze(el, opties, waarde) { el.innerHTML = opties.map(([v, t]) => '<option value="' + v + '"' + (Number(v) === Number(waarde) ? ' selected' : '') + '>' + t + '</option>').join('') }
+function tekenAgenda() {
+  const i = stand.instellingen
+  $('bronnen').innerHTML = i.bronnen.length ? i.bronnen.map((b) =>
+    '<div class="lijstrij"><div><strong>' + esc(b.naam) + '</strong> <span class="status st-bevestigd">' + (b.type === 'google' ? 'Google' : 'ICS-link') + '</span><br><span class="mute">' + (b.laatst ? 'Laatst gelezen om ' + new Date(b.laatst).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) + ', ' + b.aantal + ' afspraken in beeld' : 'Nog niet gelezen') + '</span>' + (b.fout ? '<br><span style="color:var(--alert)">Fout: ' + esc(b.fout) + '</span>' : '') + '</div>' +
+    '<div class="rij"><button class="btn rood klein" data-bdel="' + esc(b.id) + '" aria-label="Ontkoppel ' + esc(b.naam) + '">Ontkoppelen</button></div></div>').join('') +
+    '<div style="margin-top:10px"><button class="btn ghost klein" id="bVers">Nu verversen</button></div>'
+    : '<p class="mute">Nog geen agenda gekoppeld.</p>'
+  $('bronnen').querySelectorAll('[data-bdel]').forEach((b) => b.addEventListener('click', async () => {
+    if (!confirm('Deze agenda ontkoppelen? Je vrije tijd wordt daarna niet meer aan deze agenda getoetst.')) return
+    try { await api({ actie: 'bron-verwijderen', id: b.dataset.bdel }); await laadStandStil(); tekenAgenda(); vraagVoorbeeld() } catch (e) { alert(e.message) }
+  }))
+  const v = $('bVers'); if (v) v.addEventListener('click', async () => { v.disabled = true; try { await api({ actie: 'bron-verversen' }); await laadStandStil(); tekenAgenda(); vraagVoorbeeld(); zeg('Agenda\'s ververst.') } catch (e) { alert(e.message) } v.disabled = false })
+
+  $('weekRijen').innerHTML = [1, 2, 3, 4, 5, 6, 7].map((d) => {
+    const w = i.week[d] || { aan: false, van: '09:00', tot: '17:00' }
+    return '<div class="weekrij"><label><input type="checkbox" id="w-aan-' + d + '"' + (w.aan ? ' checked' : '') + '>' + DAGLANG[d] + '</label><div><label class="sr" for="w-van-' + d + '">' + DAGLANG[d] + ' vanaf</label><input type="time" step="900" id="w-van-' + d + '" value="' + w.van + '"></div><div><label class="sr" for="w-tot-' + d + '">' + DAGLANG[d] + ' tot</label><input type="time" step="900" id="w-tot-' + d + '" value="' + w.tot + '"></div></div>'
+  }).join('')
+  $('gKoppel').disabled = !stand.googleBeschikbaar
+  if (!stand.googleBeschikbaar) $('gUitleg').textContent = 'De Google-koppeling is nog niet ingesteld. Zet GOOGLE_CLIENT_ID en GOOGLE_CLIENT_SECRET in Netlify (lokaal in het bestand .env).'
+  keuze($('sBuffer'), [[0, 'Geen pauze'], [5, '5 minuten'], [10, '10 minuten'], [15, '15 minuten'], [30, '30 minuten']], i.bufferMin)
+  keuze($('sAanloop'), [[0, 'Direct'], [2, '2 uur'], [4, '4 uur'], [12, '12 uur'], [24, '24 uur'], [48, '48 uur']], i.aanloopUren)
+  keuze($('sHold'), [[24, '24 uur'], [48, '48 uur'], [72, '72 uur']], i.holdUren)
+}
+$('gKoppel').addEventListener('click', async () => {
+  $('gKoppel').disabled = true
+  try { const r = await api({ actie: 'google-start' }); location.href = r.url }
+  catch (e) { $('googleMelding').innerHTML = '<div class="melding fout" role="alert">' + esc(e.message) + '</div>'; $('gKoppel').disabled = false }
+})
+$('bVoeg').addEventListener('click', async () => {
+  $('bFout').textContent = ''
+  const url = $('bUrl').value.trim(), naam = $('bNaam').value.trim()
+  if (!url) { $('bFout').textContent = 'Plak eerst de link van je agenda.'; return }
+  $('bVoeg').disabled = true; $('bFout').textContent = 'Bezig met controleren...'
+  try {
+    const r = await api({ actie: 'bron-toevoegen', url, naam })
+    $('bUrl').value = ''; $('bNaam').value = ''; $('bFout').textContent = 'Gekoppeld. ' + r.aantal + ' afspraken gevonden.'
+    await laadStandStil(); tekenAgenda(); vraagVoorbeeld()
+  } catch (e) { $('bFout').textContent = e.message }
+  $('bVoeg').disabled = false
+})
+$('sOpslaan').addEventListener('click', async () => {
+  const week = {}
+  for (let d = 1; d <= 7; d++) week[d] = { aan: $('w-aan-' + d).checked, van: $('w-van-' + d).value, tot: $('w-tot-' + d).value }
+  $('sOpslaan').disabled = true
+  try {
+    await api({ actie: 'instellingen-opslaan', week, bufferMin: $('sBuffer').value, aanloopUren: $('sAanloop').value, holdUren: $('sHold').value })
+    await laadStandStil(); $('sInfo').textContent = 'Opgeslagen.'; vraagVoorbeeld()
+  } catch (e) { $('sInfo').textContent = e.message }
+  $('sOpslaan').disabled = false
+})
+</script>
+</body>
+</html>
