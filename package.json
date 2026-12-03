@@ -2,6 +2,7 @@
   "name": "robertbrugman-tools",
   "private": true,
   "dependencies": {
-    "@netlify/blobs": "^8.1.0"
+    "@netlify/blobs": "^8.1.0",
+    "node-ical": "^0.27.6"
   }
 }
