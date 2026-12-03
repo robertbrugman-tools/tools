@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Kies een moment | Robert Brugman</title>
+<style>
+  :root {
+    --paper: #f6f5f1; --surface: #ffffff; --ink: #1f2a24; --body: #3d4640; --mute: #5b645e;
+    --rule: #dcdad2; --green: #2f6b3c; --green-d: #234f2d; --green-l: #e5efe6;
+    --alert: #a3241c; --alert-bg: #fdebe9; --uit: #e6e8e6; --uit-tekst: #4d544f;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { font-family: var(--sans); background: var(--paper); color: var(--body); font-size: 1rem; line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+  button, input, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid #1b5fc4; outline-offset: 2px; border-radius: 8px; }
+  main { flex: 1; width: 100%; max-width: 640px; margin: 0 auto; padding: 28px 18px 32px; }
+  h1 { font-size: 1.6rem; line-height: 1.25; color: var(--ink); margin-bottom: 6px; }
+  .intro { color: var(--mute); margin-bottom: 22px; }
+  h2 { font-size: 1.05rem; color: var(--ink); margin: 22px 0 8px; }
+  .blok { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; background: var(--surface); border: 2px solid var(--rule); border-radius: 14px; padding: 16px 16px; min-height: 64px; cursor: pointer; margin-bottom: 8px; }
+  .blok:hover { border-color: var(--green); }
+  .blok[aria-expanded="true"] { border-color: var(--green); background: var(--green-l); border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: 0; }
+  .blok .tijd { font-size: 1.15rem; font-weight: 600; color: var(--ink); }
+  .blok .vrij { display: block; font-size: .92rem; color: var(--mute); font-weight: 400; }
+  .blok svg { flex: none; width: 22px; height: 22px; transition: transform .2s; }
+  .blok[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .pop { background: var(--surface); border: 2px solid var(--green); border-top: 0; border-radius: 0 0 14px 14px; padding: 16px; margin-bottom: 8px; animation: open .2s ease-out; }
+  @keyframes open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pop { animation: none; } .blok svg { transition: none; } }
+  .pop h3 { font-size: .95rem; color: var(--ink); margin-bottom: 10px; }
+  .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 4px; }
+  .chip { min-height: 46px; border: 2px solid var(--rule); background: #fff; border-radius: 12px; font-weight: 600; cursor: pointer; color: var(--ink); }
+  .chip:hover { border-color: var(--green); }
+  .chip[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+  .velden { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--rule); }
+  .fg { margin-bottom: 12px; }
+  label { display: block; font-size: .92rem; font-weight: 600; color: var(--ink); margin-bottom: 4px; }
+  label .opt { font-weight: 400; color: var(--mute); }
+  input, textarea { width: 100%; padding: 12px; border: 2px solid var(--rule); border-radius: 12px; background: #fff; font-size: 1rem; }
+  input:focus, textarea:focus { border-color: var(--green); outline: none; box-shadow: 0 0 0 3px var(--green-l); }
+  input[aria-invalid="true"] { border-color: var(--alert); }
+  textarea { min-height: 84px; resize: vertical; }
+  .veld-fout { color: var(--alert); font-size: .9rem; margin-top: 4px; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .leeg, .fout-blok, .melding { background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; }
+  .fout-blok, .melding.fout { background: var(--alert-bg); border-color: #e9b4af; color: #6e1710; }
+  .melding { margin-bottom: 14px; }
+
+  .balk { position: sticky; bottom: 0; z-index: 10; background: var(--surface); border-top: 1px solid var(--rule); box-shadow: 0 -6px 18px rgba(0,0,0,.06); padding: 12px 18px calc(12px + env(safe-area-inset-bottom)); }
+  .balk-in { max-width: 640px; margin: 0 auto; display: flex; align-items: center; gap: 14px; }
+  .gekozen { flex: 1; min-width: 0; font-size: .95rem; color: var(--mute); }
+  .gekozen strong { display: block; color: var(--ink); font-size: 1rem; }
+  .actie { flex: none; border: 0; border-radius: 999px; padding: 14px 24px; min-height: 50px; font-weight: 700; font-size: 1rem; background: var(--green); color: #fff; cursor: pointer; }
+  .actie:hover { background: var(--green-d); }
+  .actie[aria-disabled="true"] { background: var(--uit); color: var(--uit-tekst); cursor: not-allowed; }
+  .actie.bezig { opacity: .7; cursor: progress; }
+  @media (max-width: 420px) { .balk-in { gap: 10px; } .actie { padding: 14px 18px; } .chips { grid-template-columns: repeat(3, 1fr); } }
+
+  .klaar h1 { color: var(--green); }
+  .klaar p { margin-bottom: 10px; }
+  .klaar ul { margin: 0 0 14px 20px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main id="main">
+  <h1 id="titel">Kies een moment</h1>
+  <p class="intro" id="intro">Even laden...</p>
+  <div id="inhoud"></div>
+  <div id="live" class="sr" role="status" aria-live="polite"></div>
+</main>
+
+<div class="balk" id="balk" hidden>
+  <div class="balk-in">
+    <div class="gekozen" id="gekozen" aria-live="polite"><strong>Kies een blok en een starttijd</strong></div>
+    <button type="button" class="actie" id="actie" aria-disabled="true">Maak afspraak</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const token = decodeURIComponent((location.pathname.split('/')[2] || '').replace(/\/$/, ''))
+  const $ = (id) => document.getElementById(id)
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  const CHEVRON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+
+  let data = null
+  let open = null              // "datum|van" van het opengeklapte blok
+  let gekozen = null           // { datum, label, start, eind }
+  const invoer = { naam: '', email: '', bericht: '' }
+  let bezig = false
+
+  function eindTijd(start, duur) {
+    const [h, m] = start.split(':').map(Number)
+    const t = h * 60 + m + duur
+    return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0')
+  }
+  function zeg(tekst) { $('live').textContent = ''; setTimeout(() => { $('live').textContent = tekst }, 30) }
+
+  async function laad() {
+    try {
+      const res = await fetch('/.netlify/functions/vrij-publiek?k=' + encodeURIComponent(token), { cache: 'no-store' })
+      const j = await res.json().catch(() => ({}))
+      if (!res.ok) return toonFout(j.error || 'Er ging iets mis. Probeer het later opnieuw.')
+      data = j
+      teken()
+    } catch (e) { toonFout('Geen verbinding. Controleer je internet en probeer het opnieuw.') }
+  }
+
+  function toonFout(tekst) {
+    $('titel').textContent = 'Dit lukt nu even niet'
+    $('intro').textContent = ''
+    $('inhoud').innerHTML = '<div class="fout-blok" role="alert">' + esc(tekst) + '</div>'
+    $('balk').hidden = true
+  }
+
+  function teken() {
+    $('titel').textContent = 'Kies een moment'
+    if (!data.dagen.length) {
+      $('intro').textContent = ''
+      $('inhoud').innerHTML = '<div class="leeg"><h2 style="margin-top:0">Er zijn op dit moment geen vrije momenten</h2><p>Stuur Robert gerust een mailtje, dan zoeken we samen een ander moment.</p></div>'
+      $('balk').hidden = true
+      return
+    }
+    $('intro').textContent = 'Een gesprek van ' + data.duurMin + ' minuten met Robert Brugman. Kies een blok, daarna een starttijd. Alle tijden zijn Nederlandse tijd.'
+    $('balk').hidden = false
+    const delen = []
+    for (const dag of data.dagen) {
+      delen.push('<section aria-labelledby="d-' + esc(dag.datum) + '"><h2 id="d-' + esc(dag.datum) + '">' + esc(dag.label) + '</h2>')
+      for (const b of dag.blokken) {
+        const id = dag.datum + '|' + b.van
+        const isOpen = open === id
+        delen.push(
+          '<button type="button" class="blok" data-id="' + esc(id) + '" aria-expanded="' + isOpen + '" aria-controls="p-' + esc(id.replace('|', '-').replace(':', '')) + '">' +
+          '<span class="tijd">' + esc(b.van) + ' tot ' + esc(b.tot) + '<span class="vrij">' + esc(b.vrij) + '</span></span>' + CHEVRON + '</button>'
+        )
+        if (isOpen) delen.push(paneel(dag, b, id))
+      }
+      delen.push('</section>')
+    }
+    $('inhoud').innerHTML = delen.join('')
+    bindEvents()
+    werkBalkBij()
+  }
+
+  function paneel(dag, b, id) {
+    const chips = b.starts.map((s) => '<button type="button" class="chip" data-dag="' + esc(dag.datum) + '" data-start="' + esc(s) + '" aria-pressed="' + (gekozen && gekozen.datum === dag.datum && gekozen.start === s) + '">' + esc(s) + '</button>').join('')
+    const velden = gekozen && gekozen.datum === dag.datum && b.starts.includes(gekozen.start) ? (
+      '<div class="velden">' +
+      '<div class="fg"><label for="f-naam">Je naam</label><input id="f-naam" name="naam" autocomplete="name" value="' + esc(invoer.naam) + '" aria-describedby="e-naam"><div class="veld-fout" id="e-naam"></div></div>' +
+      '<div class="fg"><label for="f-email">Je e-mailadres</label><input id="f-email" name="email" type="email" inputmode="email" autocomplete="email" value="' + esc(invoer.email) + '" aria-describedby="e-email"><div class="veld-fout" id="e-email"></div></div>' +
+      '<div class="fg"><label for="f-bericht">Waar gaat het over? <span class="opt">(mag leeg blijven)</span></label><textarea id="f-bericht" name="bericht" maxlength="1000">' + esc(invoer.bericht) + '</textarea></div>' +
+      '<div class="hp" aria-hidden="true"><label for="f-website">Website</label><input id="f-website" name="website" tabindex="-1" autocomplete="off"></div>' +
+      '</div>') : ''
+    return '<div class="pop" id="p-' + esc(id.replace('|', '-').replace(':', '')) + '"><h3>Kies een starttijd</h3><div class="chips">' + chips + '</div>' + velden + '</div>'
+  }
+
+  function bindEvents() {
+    $('inhoud').querySelectorAll('.blok').forEach((el) => el.addEventListener('click', () => {
+      open = open === el.dataset.id ? null : el.dataset.id
+      gekozen = null
+      teken()
+      const nieuw = $('inhoud').querySelector('.blok[data-id="' + CSS.escape(el.dataset.id) + '"]')
+      if (nieuw) nieuw.focus()
+    }))
+    $('inhoud').querySelectorAll('.chip').forEach((el) => el.addEventListener('click', () => {
+      leesVelden()
+      const dag = data.dagen.find((d) => d.datum === el.dataset.dag)
+      gekozen = { datum: dag.datum, label: dag.label, start: el.dataset.start, eind: eindTijd(el.dataset.start, data.duurMin) }
+      teken()
+      const chip = $('inhoud').querySelector('.chip[data-start="' + el.dataset.start + '"]')
+      if (chip) chip.focus({ preventScroll: true })
+      const veld = $('f-naam')
+      if (veld && !invoer.naam) veld.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    }))
+    ;['f-naam', 'f-email', 'f-bericht'].forEach((id) => { const el = $(id); if (el) el.addEventListener('input', leesVelden) })
+  }
+
+  function leesVelden() {
+    if ($('f-naam')) invoer.naam = $('f-naam').value
+    if ($('f-email')) invoer.email = $('f-email').value
+    if ($('f-bericht')) invoer.bericht = $('f-bericht').value
+  }
+
+  function werkBalkBij() {
+    const knop = $('actie')
+    if (!gekozen) {
+      $('gekozen').innerHTML = '<strong>Kies een blok en een starttijd</strong>'
+      knop.textContent = 'Maak afspraak'
+      knop.setAttribute('aria-disabled', 'true')
+    } else {
+      $('gekozen').innerHTML = '<strong>' + esc(gekozen.label) + '</strong>' + esc(gekozen.start) + ' tot ' + esc(gekozen.eind)
+      knop.textContent = bezig ? 'Bezig...' : 'Bevestigen'
+      knop.setAttribute('aria-disabled', bezig ? 'true' : 'false')
+    }
+    knop.classList.toggle('bezig', bezig)
+  }
+
+  function veldFout(id, tekst) {
+    const e = $('e-' + id), f = $('f-' + id)
+    if (e) e.textContent = tekst || ''
+    if (f) f.setAttribute('aria-invalid', tekst ? 'true' : 'false')
+  }
+
+  $('actie').addEventListener('click', async () => {
+    if (bezig) return
+    if (!gekozen) { zeg('Kies eerst een blok en een starttijd.'); const eerste = $('inhoud').querySelector('.blok'); if (eerste) eerste.focus(); return }
+    leesVelden()
+    veldFout('naam', ''); veldFout('email', '')
+    if (!invoer.naam.trim()) { veldFout('naam', 'Vul je naam in.'); $('f-naam').focus(); return }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(invoer.email.trim())) { veldFout('email', 'Vul een geldig e-mailadres in, bijvoorbeeld naam@bedrijf.nl.'); $('f-email').focus(); return }
+    bezig = true; werkBalkBij()
+    try {
+      const res = await fetch('/.netlify/functions/vrij-aanvraag', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ k: token, naam: invoer.naam, email: invoer.email, bericht: invoer.bericht, datum: gekozen.datum, start: gekozen.start, website: $('f-website') ? $('f-website').value : '' }),
+      })
+      const j = await res.json().catch(() => ({}))
+      bezig = false
+      if (res.ok) return klaar(j)
+      if (j.code === 'BEZET') {
+        gekozen = null; open = null
+        await laad()
+        const m = document.createElement('div'); m.className = 'melding fout'; m.setAttribute('role', 'alert')
+        m.textContent = j.error || 'Dit moment is net vergeven. Kies een ander moment.'
+        $('inhoud').prepend(m); m.scrollIntoView({ block: 'center' })
+        return
+      }
+      if (j.veld === 'naam' || j.veld === 'email') { werkBalkBij(); veldFout(j.veld, j.error); const f = $('f-' + j.veld); if (f) f.focus(); return }
+      werkBalkBij(); zeg(j.error || 'Er ging iets mis.')
+      let m = $('inhoud').querySelector('.melding.fout')
+      if (!m) { m = document.createElement('div'); m.className = 'melding fout'; m.setAttribute('role', 'alert'); $('inhoud').prepend(m) }
+      m.textContent = j.error || 'Er ging iets mis. Probeer het opnieuw.'
+      m.scrollIntoView({ block: 'center' })
+    } catch (e) {
+      bezig = false; werkBalkBij()
+      zeg('Geen verbinding. Probeer het opnieuw.')
+    }
+  })
+
+  function klaar(j) {
+    $('balk').hidden = true
+    const a = j.aanvraag || {}
+    $('main').classList.add('klaar')
+    $('titel').textContent = 'Je aanvraag is verstuurd'
+    $('intro').textContent = ''
+    $('inhoud').innerHTML =
+      '<h2>Wanneer</h2><p><strong>' + esc(a.label || gekozen.label) + '</strong>, ' + esc(a.start || gekozen.start) + ' tot ' + esc(a.eind || gekozen.eind) + ' (Nederlandse tijd)</p>' +
+      '<h2>Hoe nu verder?</h2><ul><li>Robert bevestigt of stelt een ander moment voor.</li><li>Je krijgt daarover een mail op ' + esc(invoer.email.trim()) + '.</li><li>Tot die tijd houden we dit moment voor je vrij.</li></ul>' +
+      '<p>Geen mail gezien? Kijk dan ook in je map met ongewenste mail.</p>'
+    window.scrollTo(0, 0)
+    $('titel').setAttribute('tabindex', '-1'); $('titel').focus()
+  }
+
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(token)) toonFout('Deze link bestaat niet (meer).')
+  else laad()
+})()
+</script>
+</body>
+</html>
