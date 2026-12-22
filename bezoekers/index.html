@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realtime bezoekers</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f5f4f0">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/bezoekers/cijfers.js"></script>
+<style>
+  :root { --papier: #f5f4f0; --vlak: #fff; --rand: #e8e6e1; --inkt: #1a1a1a; --zacht: #666; --groen: #2f6b45; --fout: #a8321f; }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--papier); color: var(--inkt); line-height: 1.5; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 24px 72px; }
+  :focus-visible { outline: 3px solid #1b5fc4; outline-offset: 2px; }
+  .kop { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 28px; }
+  h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; }
+  h2 { font-size: 1rem; font-weight: 600; }
+  a { color: inherit; }
+  .kop a { font-size: .85rem; color: var(--zacht); white-space: nowrap; }
+  .vlak { background: var(--vlak); border: 1px solid var(--rand); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
+  .groot { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 20px; }
+  .groot b { font-size: clamp(4rem, 16vw, 6.5rem); font-weight: 650; line-height: .9; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .groot p { color: var(--zacht); font-size: .9rem; }
+  .groot strong { display: block; color: var(--inkt); font-size: 1.1rem; font-weight: 600; }
+  .groep { font-size: .85rem; font-weight: 600; color: var(--zacht); margin: 22px 0 4px; }
+  .rij { display: flex; align-items: center; gap: 12px; padding: 11px 8px; margin: 0 -8px; border-top: 1px solid var(--rand); cursor: pointer; }
+  .rij:hover { background: #faf9f6; }
+  .rij input { width: 18px; height: 18px; accent-color: var(--groen); flex: none; }
+  .rij span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .rij b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .rij b.nul { color: var(--zacht); font-weight: 400; }
+  .rij b.mis { color: var(--fout); font-weight: 400; font-size: .82rem; }
+  .paginas { flex-basis: 100%; margin-top: 14px; }
+  .paginas ol { list-style: none; }
+  .paginas li { display: flex; gap: 16px; padding: 9px 0; border-top: 1px solid var(--rand); font-size: .92rem; }
+  .paginas li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .paginas li b { font-weight: 600; font-variant-numeric: tabular-nums; font-size: inherit; line-height: inherit; letter-spacing: 0; }
+  .paginas h2 { margin-bottom: 8px; }
+  .uitleg { color: var(--zacht); font-size: .9rem; margin: 4px 0 16px; max-width: 60ch; }
+  .knoppen { display: flex; flex-wrap: wrap; gap: 10px; }
+  button { font: inherit; font-size: .9rem; font-weight: 500; border: 1px solid #cfccc5; background: #fff; color: var(--inkt); border-radius: 8px; padding: 10px 16px; cursor: pointer; }
+  button:hover { background: #f0ede8; }
+  button.hoofd { background: var(--inkt); border-color: var(--inkt); color: #fff; }
+  button.hoofd:hover { background: #333; }
+  button:disabled { opacity: .5; cursor: progress; }
+  .melding { font-size: .9rem; margin-bottom: 16px; padding: 12px 16px; border-radius: 8px; background: #fbeae6; color: var(--fout); }
+  .melding.goed { background: #e6f1e9; color: var(--groen); }
+</style>
+</head>
+<body>
+<main>
+  <div class="kop"><h1>Realtime bezoekers</h1><a href="/">Terug naar tools</a></div>
+  <p class="melding" id="melding" role="status" hidden></p>
+
+  <section class="vlak" id="inloggen" hidden>
+    <h2>Bezoekers van mijn websites, live</h2>
+    <p class="uitleg">Realtime bezoekers is een persoonlijke tool van Robert Brugman. Hij toont hoeveel mensen er nu op zijn websites zijn, met cijfers uit Google Analytics. Log in op de hub om hem te gebruiken.</p>
+    <div class="knoppen"><button class="hoofd" onclick="location.href='/'">Naar inloggen</button></div>
+  </section>
+
+  <section class="vlak" id="koppelen" hidden>
+    <h2>Koppel Google Analytics</h2>
+    <p class="uitleg">Log in met het Google-account waarmee je Analytics bekijkt. De tool mag alleen meelezen en kan niets wijzigen.</p>
+    <div class="knoppen"><button class="hoofd" id="knopGoogle">Inloggen met Google</button></div>
+  </section>
+
+  <div id="overzicht" hidden>
+    <section class="vlak groot" aria-live="off">
+      <b id="getal">–</b>
+      <p><strong id="naam">Laden...</strong><span id="detail"></span></p>
+      <div class="paginas">
+        <h2>Bezochte pagina's</h2>
+        <ol id="paginas"></ol>
+        <p id="paginaTekst">Laden...</p>
+      </div>
+    </section>
+
+    <section class="vlak">
+      <h2>Welke site wil je volgen?</h2>
+      <p class="uitleg">Klik op een site om te zien welke pagina's bezocht worden. Je keuze geldt ook voor de tegel en de menubalk. De getallen zijn gebruikers in de laatste 30 minuten.</p>
+      <div id="lijst" role="radiogroup" aria-label="Site om te volgen"></div>
+    </section>
+
+    <section class="vlak">
+      <h2>Menubalk op je Mac</h2>
+      <p class="uitleg">Open GA Live op je Mac en klik daarna hier. Je Mac vraagt of GA Live geopend mag worden.</p>
+      <div class="knoppen">
+        <button class="hoofd" id="knopMenubalk">Koppel menubalk</button>
+        <button id="knopMenubalkWeg">Alle menubalken loskoppelen</button>
+      </div>
+    </section>
+
+    <section class="vlak">
+      <h2>Google-account</h2>
+      <p class="uitleg" id="account"></p>
+      <div class="knoppen"><button id="knopWissel">Ander account koppelen</button><button id="knopOntkoppel">Loskoppelen</button></div>
+    </section>
+  </div>
+  <p class="uitleg"><a href="/bezoekers/privacy/">Privacy</a></p>
+</main>
+
+<script>
+  const sb = supabase.createClient('https://swrunlzeydmcskceqdju.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3cnVubHpleWRtY3NrY2VxZGp1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzczNjE2MDgsImV4cCI6MjA5MjkzNzYwOH0.V7haNdFPFJuvJJTbjhiUzKrWG8trW4UeRIJveAhFOgs')
+  if (!window.maakGA) {
+    document.getElementById('melding').textContent = 'Een adblocker houdt deze pagina tegen. Zet hem uit voor deze site.'
+    document.getElementById('melding').hidden = false
+  }
+  const ga = maakGA(sb)
+  const $ = (id) => document.getElementById(id)
+  const toon = (id) => ['inloggen', 'koppelen', 'overzicht'].forEach((s) => { $(s).hidden = s !== id })
+  let sites = []
+  let gekozen = null
+  let ronde = 0
+
+  function meld(tekst, goed) {
+    $('melding').textContent = tekst || ''
+    $('melding').hidden = !tekst
+    $('melding').classList.toggle('goed', !!goed)
+  }
+
+  function tekenLijst() {
+    const lijst = $('lijst')
+    lijst.replaceChildren()
+    let groep = null
+    for (const s of sites) {
+      if (s.account !== groep) {
+        groep = s.account
+        const kop = document.createElement('p')
+        kop.className = 'groep'; kop.textContent = groep
+        lijst.append(kop)
+      }
+      const rij = document.createElement('label')
+      rij.className = 'rij'
+      const keuze = document.createElement('input')
+      keuze.type = 'radio'; keuze.name = 'site'; keuze.checked = !!gekozen && s.id === gekozen.id
+      keuze.onchange = () => kies(s)
+      const naam = document.createElement('span')
+      naam.textContent = s.name
+      s.el = document.createElement('b')
+      s.el.textContent = '…'
+      rij.append(keuze, naam, s.el)
+      lijst.append(rij)
+    }
+  }
+
+  function tekenGroot() {
+    const s = gekozen
+    if (!s) return
+    $('naam').textContent = s.name
+    $('getal').textContent = s.live ? s.live.last30 : '–'
+    $('detail').textContent = s.fout || (s.live ? `in de laatste 30 minuten, ${s.live.last5} in de laatste 5` : s.account)
+    $('paginas').replaceChildren(...(s.paginas || []).map((p) => {
+      const li = document.createElement('li')
+      const titel = document.createElement('span')
+      const aantal = document.createElement('b')
+      titel.textContent = p.titel; aantal.textContent = p.aantal
+      li.append(titel, aantal)
+      return li
+    }))
+    $('paginaTekst').textContent = s.paginaFout || (!s.paginas ? 'Laden...' : s.paginas.length
+      ? 'Gebruikers per pagina in de laatste 30 minuten. Wie meer pagina\'s bekijkt, telt bij elke pagina mee.' : 'Niemand in de laatste 30 minuten.')
+    document.title = (s.live ? s.live.last30 + ' · ' : '') + s.name
+  }
+
+  async function meet(s) {
+    try { s.live = await ga.live(s.id); s.fout = null } catch (e) { s.live = null; s.fout = e.message }
+    if (s.el) {
+      s.el.textContent = s.fout || s.live.last30
+      s.el.className = s.fout ? 'mis' : s.live.last30 ? '' : 'nul'
+    }
+    if (s !== gekozen) return
+    tekenGroot()
+    try { s.paginas = await ga.paginas(s.id); s.paginaFout = null } catch (e) { s.paginas = null; s.paginaFout = e.message }
+    if (s === gekozen) tekenGroot()
+  }
+
+  // De gekozen site elke 30 seconden, de rest elke 2 minuten. Alleen als de pagina zichtbaar is.
+  async function ververs() {
+    if (document.hidden || !gekozen) return
+    const alles = ronde++ % 4 === 0
+    await meet(gekozen)
+    if (!alles) return
+    const rest = sites.filter((s) => s !== gekozen)
+    await Promise.all([0, 1, 2, 3, 4].map(async () => { while (rest.length) await meet(rest.shift()) }))
+  }
+
+  async function kies(s) {
+    const vorige = gekozen
+    gekozen = s
+    tekenGroot()
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    try {
+      await ga.kies({ id: s.id, name: s.name, account: s.account })
+      meld()
+    } catch (e) { gekozen = vorige; tekenLijst(); tekenGroot(); ronde = 0; ververs(); return meld(e.message) }
+    meet(s)
+  }
+
+  function klik(id, werk) {
+    $(id).onclick = async () => {
+      $(id).disabled = true
+      try { await werk() } catch (e) { meld(e.message) }
+      $(id).disabled = false
+    }
+  }
+  const naarGoogle = async () => { location.href = (await ga.actie('google-start')).url }
+  klik('knopGoogle', naarGoogle)
+  klik('knopWissel', naarGoogle)
+  klik('knopOntkoppel', async () => { await ga.actie('ontkoppel'); gekozen = null; toon('koppelen'); meld('Google Analytics is losgekoppeld.', true) })
+  klik('knopMenubalk', async () => {
+    const { code } = await ga.actie('menubalk-code')
+    location.href = 'galive://koppel?code=' + encodeURIComponent(code) + '&site=' + encodeURIComponent(location.origin)
+  })
+  klik('knopMenubalkWeg', async () => { await ga.actie('menubalk-weg'); meld('Alle menubalken zijn losgekoppeld.', true) })
+
+  ;(async () => {
+    const fout = new URLSearchParams(location.search).get('fout')
+    if (fout) { meld(fout.slice(0, 200)); history.replaceState(null, '', location.pathname) }
+    const { data: { session } } = await sb.auth.getSession()
+    if (!session) return toon('inloggen')
+    try {
+      const t = await ga.laad()
+      if (!t.gekoppeld) return toon('koppelen')
+      $('account').textContent = t.email ? `Gekoppeld met ${t.email}.` : 'Gekoppeld.'
+      toon('overzicht')
+      sites = await ga.properties()
+      if (!sites.length) { $('naam').textContent = 'Geen sites gevonden'; return meld('Dit Google-account heeft geen Analytics-sites. Koppel een ander account.') }
+      gekozen = sites.find((s) => t.keuze && s.id === t.keuze.id) || null
+      if (!gekozen) { gekozen = sites[0]; await ga.kies({ id: gekozen.id, name: gekozen.name, account: gekozen.account }) }
+      tekenLijst(); tekenGroot(); ververs()
+      setInterval(ververs, 30000)
+      document.addEventListener('visibilitychange', ververs)
+    } catch (e) {
+      if (e.status === 401) return toon('inloggen')
+      if (e.code === 'VERLOPEN') toon('koppelen')
+      meld(e.message)
+    }
+  })()
+</script>
+</body>
+</html>
