@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-title" content="Robertos">
   <title>Tools</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/bezoekers/cijfers.js"></script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -147,6 +148,12 @@
     }
 
     .card-btn:hover { background: #333; }
+
+    /* Analytics-tegel */
+    .a-naam { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; color: #666; line-height: 1.35; overflow-wrap: anywhere; }
+    .a-naam i { width: 7px; height: 7px; border-radius: 50%; background: #bbb; flex: none; }
+    .a-live .a-naam i { background: #3c8a57; }
+    .a-getal { display: block; font-size: 2.3rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 
     /* ── Task tile ─────────────────────────────────────────────────────────────────────────── */
     .task-card { cursor: pointer; }
@@ -708,6 +715,7 @@
       { key: 'respyre',  category: 'zakelijk', icon: '🌿', title: 'Respyre antwoorden', desc: 'Plak een binnengekomen aanvraag en genereer een concept-antwoord in jouw stijl.', href: '/respyre/' },
       { key: 'aanvragen', category: 'zakelijk', icon: '📥', iconImg: '/aanvragen/respyre-logo.svg', title: 'Aanvragen', desc: 'Nieuwe Pipedrive-aanvragen in bakjes, met een conceptantwoord.', href: '/aanvragen/' },
       { key: 'afspraken', category: 'zakelijk', icon: '📅', title: 'Afspraaklink', desc: 'Stuur een link met je vrije momenten. Mensen kiezen een tijd en jij bevestigt.', href: '/afspraken/' },
+      { key: 'analytics', category: 'zakelijk', icon: '📊', special: 'analytics', title: 'Realtime bezoekers', desc: 'Zie hoeveel mensen nu op je site zijn.', href: '/bezoekers/' },
     ]
 
     // ── State ────────────────────────────────────────────────────────────────────────────
@@ -779,6 +787,7 @@
 
     function buildTile(app) {
       if (app.special === 'tasks') return buildTaskTile()
+      if (app.special === 'analytics' && window.maakGA) return buildAnalyticsTile(app)
 
       if (app.href) {
         const a = document.createElement('a')
@@ -801,6 +810,40 @@
         <div class="card-desc">${app.desc}</div>
         <button class="card-btn" onclick="openUrenModal()">+ Uren invoeren</button>`
       return div
+    }
+
+    // Realtime bezoekers van de gekozen site. Details en keuze staan in /bezoekers/.
+    let analyticsTimer = null
+    function buildAnalyticsTile(app) {
+      const ga = maakGA(sb)
+      const a = document.createElement('a')
+      a.className = 'card'
+      a.href = app.href
+      a.innerHTML = `
+        <div class="card-title">${app.title}</div>
+        <b class="a-getal">–</b>
+        <div class="a-naam"><i></i><span>Laden...</span></div>
+        <div class="card-desc"></div>`
+      const zet = (getal, naam, detail, live) => {
+        a.querySelector('.a-getal').textContent = getal
+        a.querySelector('.a-naam span').textContent = naam
+        a.querySelector('.card-desc').textContent = detail
+        a.classList.toggle('a-live', !!live)
+      }
+      const vul = async () => {
+        if (document.hidden) return
+        try {
+          const t = await ga.laad()
+          if (!t.gekoppeld) return zet('–', 'Nog niet gekoppeld', 'Klik om Google Analytics te koppelen.')
+          if (!t.keuze) return zet('–', 'Geen site gekozen', 'Klik om een site te kiezen.')
+          const l = await ga.live(t.keuze.id)
+          zet(l.last30, t.keuze.name, `laatste 30 minuten, ${l.last5} in de laatste 5`, true)
+        } catch (e) { zet('–', 'Niet bereikbaar', e.message) }
+      }
+      vul()
+      clearInterval(analyticsTimer)
+      analyticsTimer = setInterval(vul, 30000)
+      return a
     }
 
     function buildTaskTile() {
