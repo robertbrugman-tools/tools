@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Realtime bezoekers: privacy | Robert Brugman</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f5f4f0; color: #333; line-height: 1.6; }
+  main { max-width: 680px; margin: 0 auto; padding: 48px 24px 72px; }
+  h1 { font-size: 1.5rem; color: #1a1a1a; margin-bottom: 12px; }
+  h2 { font-size: 1.05rem; color: #1a1a1a; margin: 28px 0 8px; }
+  p, ul { margin-bottom: 10px; }
+  ul { padding-left: 22px; }
+  a { color: #2f6b45; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Realtime bezoekers: privacy</h1>
+  <p><a href="/bezoekers/">Realtime bezoekers</a> is een persoonlijke tool van Robert Brugman (Circe Advies, Groningen). De tool toont hoeveel mensen er op dit moment op zijn websites zijn. Alleen Robert kan inloggen.</p>
+
+  <h2>Welke gegevens de tool gebruikt</h2>
+  <p>Robert koppelt zijn eigen Google-account. De tool vraagt dan twee dingen:</p>
+  <ul>
+    <li>Leesrecht op Google Analytics (<em>analytics.readonly</em>): de lijst met websites en het aantal actieve gebruikers in de laatste 30 minuten.</li>
+    <li>Het e-mailadres van het account, om te tonen welk account gekoppeld is.</li>
+  </ul>
+  <p>De tool ziet alleen totalen. Gegevens over losse bezoekers worden niet opgevraagd.</p>
+
+  <h2>Wat er wordt bewaard</h2>
+  <ul>
+    <li>De toegang tot Google (versleuteld), het e-mailadres en de gekozen website. Loskoppelen in de tool verwijdert ze en trekt de toegang bij Google in.</li>
+    <li>De bezoekcijfers zelf worden getoond en niet opgeslagen.</li>
+  </ul>
+
+  <h2>Met wie gegevens worden gedeeld</h2>
+  <p>Met niemand. De tool draait bij Netlify, dat de hosting en opslag verzorgt. De inlog van de site loopt via Supabase.</p>
+  <p>Het gebruik en de overdracht van informatie uit Google-API's voldoet aan het <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, inclusief de Limited Use-vereisten. De gegevens worden niet verkocht en niet gebruikt voor advertenties.</p>
+
+  <h2>Contact</h2>
+  <p>Vragen kun je mailen naar <a href="mailto:robert@circe-advies.nl">robert@circe-advies.nl</a>. De toegang is ook in te trekken via <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+  <p>Laatst bijgewerkt: 22 december 2026.</p>
+</main>
+</body>
+</html>
