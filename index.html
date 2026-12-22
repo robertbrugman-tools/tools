@@ -149,6 +149,26 @@
 
     .card-btn:hover { background: #333; }
 
+    /* Quatt-tegel */
+    .quatt-card { background: radial-gradient(120% 90% at 100% 0%, #1f5a48 0%, #123a30 55%, #0d2b24 100%); border-color: #0d2b24; color: #f1f7f3; padding: 20px; gap: 14px; }
+    .quatt-card:hover { box-shadow: 0 8px 22px rgba(13,43,36,0.35); }
+    .q-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .q-unit { width: 78px; flex: none; fill: #b9cbc1; }
+    .q-kast { fill: #e6efe8; } .q-rand { fill: #17342c; stroke: #b9cbc1; stroke-width: 2; }
+    .q-lijn { stroke: #b9cbc1; stroke-width: 2.2; stroke-linecap: round; }
+    .q-fan { fill: #8fb3a3; }
+    .q-status { display: flex; align-items: center; gap: 6px; font-size: 0.76rem; color: #c4d8cd; margin-top: 4px; line-height: 1.3; }
+    .q-status i { width: 7px; height: 7px; border-radius: 50%; background: #8aa297; flex: none; }
+    .draait .q-status i { background: #c8f560; box-shadow: 0 0 0 3px rgba(200,245,96,0.2); }
+    .draait .q-fan { fill: #c8f560; animation: qdraai 1.6s linear infinite; }
+    .weg .q-status i { background: #f0a35e; }
+    @keyframes qdraai { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .draait .q-fan { animation: none; } }
+    .q-water b { display: block; font-size: 2.3rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+    .q-water span { font-size: 0.78rem; color: #c4d8cd; }
+    .q-rij { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid rgba(255,255,255,0.16); padding-top: 11px; font-size: 0.72rem; color: #c4d8cd; }
+    .q-rij b { display: block; font-size: 0.92rem; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums; }
+
     /* Analytics-tegel */
     .a-naam { display: flex; align-items: center; gap: 7px; font-size: 0.82rem; color: #666; line-height: 1.35; overflow-wrap: anywhere; }
     .a-naam i { width: 7px; height: 7px; border-radius: 50%; background: #bbb; flex: none; }
@@ -711,6 +731,7 @@
       { key: 'e208', category: 'prive', icon: '🚗', title: 'Peugeot e208', desc: 'Bekijk hoe vol de accu van de e208 is en hoe het laadpercentage zich ontwikkelt.', href: '/e208/' },
       { key: 'boodschappenwacht', category: 'prive', icon: '🛒', title: 'Boodschappenwacht', desc: 'Scan een barcode en zie of het product in de aanbieding is bij jouw supermarkten.', href: '/boodschappenwacht/' },
       { key: 'warmtedoorgang', category: 'prive', icon: '🌡️', title: 'Isolatie succes', desc: 'Hebben de nieuwe kozijnen geholpen? Oordeel per kamer, overdag en \'s nachts, en zelf periodes vergelijken.', href: '/warmtedoorgang/' },
+      { key: 'quatt', category: 'prive', icon: '♨️', special: 'quatt', title: 'Quatt warmtepomp', desc: 'Temperaturen, verbruik en rendement van je warmtepomp.', href: '/quatt/' },
       { key: 'vragenlijsten', category: 'prive', icon: '📋', title: 'Vragenlijsten', desc: 'Vragenlijsten van de psycholoog invullen en de uitslag bekijken.', href: '/vragenlijsten/' },
       { key: 'respyre',  category: 'zakelijk', icon: '🌿', title: 'Respyre antwoorden', desc: 'Plak een binnengekomen aanvraag en genereer een concept-antwoord in jouw stijl.', href: '/respyre/' },
       { key: 'aanvragen', category: 'zakelijk', icon: '📥', iconImg: '/aanvragen/respyre-logo.svg', title: 'Aanvragen', desc: 'Nieuwe Pipedrive-aanvragen in bakjes, met een conceptantwoord.', href: '/aanvragen/' },
@@ -787,6 +808,7 @@
 
     function buildTile(app) {
       if (app.special === 'tasks') return buildTaskTile()
+      if (app.special === 'quatt') return buildQuattTile(app)
       if (app.special === 'analytics' && window.maakGA) return buildAnalyticsTile(app)
 
       if (app.href) {
@@ -843,6 +865,50 @@
       vul()
       clearInterval(analyticsTimer)
       analyticsTimer = setInterval(vul, 30000)
+      return a
+    }
+
+    // Quatt: live stand op de tegel. De ventilator draait alleen als de warmtepomp echt aan staat.
+    const QUATT_TEKST = { rust: 'In rust', pomp: 'Verwarmt je huis', beide: 'Verwarmt, ketel helpt mee', ketel: 'Alleen de ketel verwarmt', koelen: 'Koelt of circuleert', beveiliging: 'Beveiliging actief', onbekend: 'Verbonden' }
+    let quattTimer = null
+    function buildQuattTile(app) {
+      const a = document.createElement('a')
+      a.className = 'card quatt-card'
+      a.href = app.href
+      const blad = [0, 72, 144, 216, 288].map(h => `<path d="M0-3C5-9 6-16 1-21C-6-19-7-9 0-3Z" transform="rotate(${h})"/>`).join('')
+      a.innerHTML = `
+        <div class="q-top">
+          <div><div class="card-title">Quatt</div><div class="q-status"><i></i><span data-q="status">Verbinden...</span></div></div>
+          <svg class="q-unit" viewBox="0 0 92 66" aria-hidden="true">
+            <rect x="8" y="59" width="12" height="5" rx="1.5"/><rect x="72" y="59" width="12" height="5" rx="1.5"/>
+            <rect class="q-kast" x="1" y="3" width="90" height="57" rx="8"/>
+            <circle class="q-rand" cx="34" cy="31.5" r="24"/>
+            <g transform="translate(34 31.5)"><g class="q-fan">${blad}<circle r="3.6"/></g></g>
+            <path class="q-lijn" d="M68 16h14M68 23h14M68 30h14M68 37h14M68 44h14"/>
+          </svg>
+        </div>
+        <div class="q-water"><b data-q="naarHuis">–</b><span>water naar je huis</span></div>
+        <div class="q-rij"><div><b data-q="terug">–</b>terug</div><div><b data-q="buiten">–</b>buiten</div><div><b data-q="binnen">–</b>binnen</div></div>`
+      clearInterval(quattTimer)
+      const vul = async () => {
+        if (document.hidden) return
+        const zet = (k, t) => { a.querySelector(`[data-q="${k}"]`).textContent = t }
+        try {
+          const { data: n } = await sb.rpc('quatt_status')
+          if (!n || n.status !== 'live' || n.leeftijd > 100 || !n.latest) throw new Error('geen actuele meting')
+          const m = n.latest
+          const s = { modus: { off: 'rust', hp: 'pomp', both: 'beide', gas: 'ketel', cool: 'koelen', protect: 'beveiliging' }[m.mode] || 'onbekend', naarHuis: m.tout, terug: m.tin, buiten: m.outside, binnen: m.indoor }
+          for (const k of ['naarHuis', 'terug', 'buiten', 'binnen']) zet(k, s[k] == null ? '–' : s[k].toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '°')
+          zet('status', QUATT_TEKST[s.modus] || 'Verbonden')
+          a.classList.toggle('draait', s.modus === 'pomp' || s.modus === 'beide')
+          a.classList.remove('weg')
+        } catch {
+          for (const k of ['naarHuis', 'terug', 'buiten', 'binnen']) zet(k, '–')
+          zet('status', 'Niet bereikbaar'); a.classList.remove('draait'); a.classList.add('weg')
+        }
+      }
+      vul()
+      quattTimer = setInterval(vul, 30000)
       return a
     }
 
