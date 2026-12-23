@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect van de kozijnen</title>
+<link rel="icon" href="/icons/favicon-32.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/quatt/verbinding.js"></script>
+<style>
+  :root{--bg:#f5f4f0;--wit:#fff;--lijn:#e3e4de;--ink:#1c2429;--sub:#5d686d;--na:#0f7a6c;--voor:#c9782f}
+  *{box-sizing:border-box} [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 16px 64px}
+  main,#login{max-width:880px;margin:0 auto}
+  a{color:var(--na)} a.terug{color:var(--sub);font-size:14px;text-decoration:none} a.terug:hover{color:var(--ink)}
+  h1{font-size:27px;letter-spacing:-.03em;line-height:1.2;margin:12px 0 4px} h2{font-size:18px;letter-spacing:-.02em;margin:0 0 2px}
+  p{margin:0} .sub{color:var(--sub);font-size:14px;max-width:68ch}
+  section{background:var(--wit);border:1px solid var(--lijn);border-radius:14px;padding:22px;margin-top:16px}
+  .oordeel{display:grid;grid-template-columns:auto 1fr;gap:12px 36px;align-items:center}
+  .groot{font-size:76px;font-weight:650;letter-spacing:-.055em;line-height:1;color:var(--na);font-variant-numeric:tabular-nums}
+  .groot.onzeker{color:var(--sub)} .oordeel strong{display:block;font-size:19px;letter-spacing:-.015em;line-height:1.35;margin-bottom:4px}
+  .tabel{overflow-x:auto;margin-top:12px} table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--lijn);white-space:nowrap} th:first-child,td:first-child{text-align:left;padding-left:0} tr:last-child td{border-bottom:0}
+  th{color:var(--sub);font-weight:500;font-size:13px} td.sterk,tr.nu td{font-weight:650} tr.nu td{color:var(--na)}
+  .kop{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px} .knoppen{display:flex;gap:6px;flex-wrap:wrap}
+  button{font:inherit;font-size:14px;min-height:36px;padding:5px 12px;border:1px solid var(--lijn);border-radius:9px;background:#fff;color:var(--ink);cursor:pointer} button[aria-pressed=true]{background:var(--na);border-color:var(--na);color:#fff} button:focus-visible{outline:2px solid var(--na);outline-offset:2px}
+  .grafiek{position:relative;height:340px} ul{margin:8px 0 0;padding-left:19px;color:var(--sub);font-size:14px} li{margin:4px 0}
+  @media(max-width:600px){.oordeel{grid-template-columns:1fr}.groot{font-size:64px}section{padding:18px}}
+</style>
+</head>
+<body>
+<div id="login" hidden><a class="terug" href="/">← Overzicht</a><h1>Effect van de kozijnen</h1><p class="sub" id="loginTekst">Log eerst in op de <a href="/">overzichtspagina</a>.</p></div>
+<main id="inhoud" hidden>
+  <a class="terug" href="/">← Overzicht</a>
+  <h1>Effect van de kozijnen</h1>
+  <p class="sub">Hoeveel warmte heeft het huis nodig sinds de nieuwe kozijnen van 15 juni 2026? Gemeten door de warmtepomp. <span id="stand"></span></p>
+  <section class="oordeel"><div class="groot" id="groot">–</div><div><strong id="zin"></strong><p class="sub" id="marge"></p></div></section>
+  <section><h2>Per maand</h2><p class="sub">Verwacht is wat het huis vroeger in dezelfde maand nodig had bij dezelfde buitentemperatuur.</p><div class="tabel"><table id="maanden"></table></div></section>
+  <section><div class="kop"><div><h2>Warmte bij dezelfde buitentemperatuur</h2><p class="sub">Elke stip is een dag. Hoe lager, hoe minder warmte nodig.</p></div><div class="knoppen" id="kies"></div></div><div class="grafiek"><canvas id="grafiek" role="img" aria-label="Warmte per dag tegen buitentemperatuur, voor en na de kozijnen"></canvas></div></section>
+  <section><h2>Klopt de vergelijking?</h2><p class="sub">Als de methode goed is, horen de winters van vóór de kozijnen dicht bij nul uit te komen. Ook moet er even warm gestookt zijn.</p><div class="tabel"><table id="controle"></table></div></section>
+  <section><h2>Goed om te weten</h2><ul>
+    <li>Geteld wordt alle warmte van de warmtepomp en de cv-ketel samen, volgens Quatt.</li>
+    <li>Zon, koken en apparaten leveren ook warmte. Die worden niet gemeten, maar door dezelfde maand te vergelijken valt het verschil in zon grotendeels weg.</li>
+    <li>De meting laat zien dat het huis minder warmte nodig heeft. Dat dit door de kozijnen komt, volgt uit het feit dat er verder niets veranderd is.</li>
+    <li>De cijfers worden vanzelf bijgewerkt. Een maand telt mee vanaf 7 dagen, van oktober t/m april.</li></ul></section>
+</main>
+<script src="kozijnen.js"></script>
+</body>
+</html>
